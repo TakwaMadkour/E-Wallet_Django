@@ -1,7 +1,7 @@
 {
     "_meta": {
         "hash": {
-            "sha256": "fe7d0ea0c6c0bd0bff80054aabce667d837724ebc6403e16c8a13ad8e089a9ac"
+            "sha256": "0b786771b3b3e4402da94c4fe76ba2d643b676757e807f03a16179bce099bb37"
         },
         "pipfile-spec": 6,
         "requires": {
@@ -50,6 +50,14 @@
             "markers": "python_version >= '3.10'",
             "version": "==3.18.3"
         },
+        "dnspython": {
+            "hashes": [
+                "sha256:8d4d39a513e649d634004ce4d39ade2352efcea472a0247535a5c2d18a9d7ba9",
+                "sha256:af15f7d385a6ae2fb35a796fde2138004c8c42c7389090e2addc83e3b3340fd8"
+            ],
+            "markers": "python_version >= '3.11'",
+            "version": "==2.9.2"
+        },
         "drf-spectacular": {
             "hashes": [
                 "sha256:006cf5921ebe20a9bd24f7c846261ebbf78780be5961b0d6e87afaa82afd62ff",
@@ -58,6 +66,23 @@
             "index": "pypi",
             "markers": "python_version >= '3.8'",
             "version": "==0.30.0"
+        },
+        "email-validator": {
+            "hashes": [
+                "sha256:4454e41c4e1c6b6caee34a1dc71d5e736791562be8fd179b02e298f796522684",
+                "sha256:be487bc50bc3bd832a98515a55a15649d9bec06d954fa178663190714b6c4ee1"
+            ],
+            "index": "pypi",
+            "markers": "python_version >= '3.10'",
+            "version": "==2.4.0"
+        },
+        "idna": {
+            "hashes": [
+                "sha256:13c8b14853c5c336eaab526f3390817e9c8fcd8fa175abdd1a7480a5c94f99cb",
+                "sha256:387ab0bbea1ee7a196ea5b24eb007bad0242cc3127fe96713939942bc9e720d7"
+            ],
+            "markers": "python_version >= '3.10'",
+            "version": "==3.21"
         },
         "inflection": {
             "hashes": [
@@ -82,6 +107,15 @@
             ],
             "markers": "python_version >= '3.9'",
             "version": "==2025.9.1"
+        },
+        "phonenumbers": {
+            "hashes": [
+                "sha256:2bfce602d4256317daedaf54749d09c37dca6013f2d35b6c640b763206f93b80",
+                "sha256:965de6fdf10f5f6f2278154ad461713204f75e197f9fa8244710c52808a48794"
+            ],
+            "index": "pypi",
+            "markers": "python_version >= '2.5'",
+            "version": "==9.0.45"
         },
         "psycopg2-binary": {
             "hashes": [

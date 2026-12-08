@@ -9,6 +9,8 @@ typing-extensions = "*"
 djangorestframework = "*"
 psycopg2-binary = "*"
 drf-spectacular = "*"
+email-validator = "*"
+phonenumbers = "*"
 
 [dev-packages]
 
