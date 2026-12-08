@@ -1,0 +1,144 @@
+from decimal import Decimal
+
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema_field
+from rest_framework import serializers
+
+from core.api import MoneyField
+
+from .models import IntentOperation, IntentState, LedgerEntry, Transaction, TransactionIntent
+
+
+class AmountSerializer(serializers.Serializer):
+    amount = serializers.DecimalField(
+        max_digits=16, decimal_places=2, min_value=Decimal("0.01"),
+        help_text="Amount in EGP with at most 2 decimals, e.g. 150.50")
+
+
+class TransferSerializer(AmountSerializer):
+    to_wallet_id = serializers.IntegerField(
+        min_value=1, help_text="Wallet ID of the receiver")
+
+
+class ReversalSerializer(serializers.Serializer):
+    reason = serializers.CharField(
+        required=False, allow_blank=True, max_length=500)
+
+
+class TransactionSerializer(serializers.ModelSerializer):
+    amount = MoneyField(source="amount_minor", help_text="Amount in EGP")
+    workflow_state = serializers.SerializerMethodField()
+    reversal_of_id = serializers.IntegerField(read_only=True, allow_null=True)
+
+    class Meta:
+        model = Transaction
+        fields = ["id", "transaction_type", "amount", "amount_minor", "status", "workflow_state",
+                  "description", "reversal_of_id", "created_at"]
+        read_only_fields = fields
+
+    @extend_schema_field(OpenApiTypes.STR)
+    def get_workflow_state(self, tx):
+        workflow = getattr(tx, "workflow", None)
+        return workflow.state if workflow else None
+
+
+class PostingResultSerializer(serializers.Serializer):
+    transaction = TransactionSerializer()
+    replayed = serializers.BooleanField(
+        help_text="True when this was a retry of an earlier request: nothing new was posted")
+    balance = MoneyField(source="balance_minor", allow_null=True,
+                         help_text="Your wallet balance afterwards (EGP)")
+    balance_minor = serializers.IntegerField(
+        allow_null=True, help_text="Same in piastres")
+    fee = MoneyField(source="fee_minor",
+                     help_text="Transfer fee charged to the sender (EGP)")
+    fee_minor = serializers.IntegerField()
+
+
+class LedgerEntrySerializer(serializers.ModelSerializer):
+    wallet_id = serializers.IntegerField(read_only=True)
+    transaction_id = serializers.IntegerField(read_only=True)
+    transaction_type = serializers.CharField(
+        source="transaction.transaction_type", read_only=True)
+    description = serializers.CharField(
+        source="transaction.description", read_only=True)
+    amount = MoneyField(source="amount_minor",
+                        help_text="Signed: positive = money in, negative = money out (EGP)")
+
+    class Meta:
+        model = LedgerEntry
+        fields = ["id", "wallet_id", "transaction_id", "transaction_type", "description",
+                  "amount", "amount_minor", "created_at"]
+        read_only_fields = fields
+
+
+# ---------------------------------------------------------------- statements
+class StatementQuerySerializer(serializers.Serializer):
+    start_date = serializers.DateField(
+        required=False, help_text="YYYY-MM-DD (Cairo time), inclusive")
+    end_date = serializers.DateField(
+        required=False, help_text="YYYY-MM-DD (Cairo time), inclusive")
+
+
+class StatementEntrySerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    transaction_id = serializers.IntegerField()
+    transaction_type = serializers.CharField()
+    effective_transaction_type = serializers.CharField(
+        help_text="For a reversal: the type of the transaction it reverses")
+    description = serializers.CharField(allow_blank=True)
+    amount = MoneyField(source="amount_minor")
+    amount_minor = serializers.IntegerField()
+    balance_after = MoneyField(source="balance_after_minor")
+    balance_after_minor = serializers.IntegerField()
+    transaction_amount_minor = serializers.IntegerField()
+    reversal_of_transaction_id = serializers.IntegerField(allow_null=True)
+    created_at = serializers.DateTimeField()
+
+
+class StatementTotalsSerializer(serializers.Serializer):
+    deposits_minor = serializers.IntegerField()
+    withdrawals_minor = serializers.IntegerField()
+    incoming_transfers_minor = serializers.IntegerField()
+    outgoing_transfers_minor = serializers.IntegerField()
+    fees_paid_minor = serializers.IntegerField()
+
+
+class StatementSerializer(serializers.Serializer):
+    wallet_id = serializers.IntegerField()
+    currency = serializers.CharField()
+    opening_balance = MoneyField(source="opening_balance_minor")
+    opening_balance_minor = serializers.IntegerField()
+    closing_balance = MoneyField(source="closing_balance_minor")
+    closing_balance_minor = serializers.IntegerField()
+    totals = StatementTotalsSerializer()
+    entries = StatementEntrySerializer(many=True)
+
+
+# ---------------------------------------------------------------- intents
+class IntentCreateSerializer(AmountSerializer):
+    wallet_id = serializers.IntegerField(min_value=1, help_text="Your wallet")
+    operation = serializers.ChoiceField(choices=IntentOperation.choices)
+    counterparty_wallet_id = serializers.IntegerField(
+        required=False, allow_null=True, min_value=1, help_text="Required for transfers")
+
+
+class IntentSerializer(serializers.ModelSerializer):
+    user_id = serializers.IntegerField(read_only=True)
+    wallet_id = serializers.IntegerField(read_only=True)
+    counterparty_wallet_id = serializers.IntegerField(
+        read_only=True, allow_null=True)
+    amount = MoneyField(source="amount_minor")
+
+    class Meta:
+        model = TransactionIntent
+        fields = ["id", "idempotency_key", "user_id", "wallet_id", "counterparty_wallet_id",
+                  "operation", "amount", "amount_minor", "state", "created_at", "updated_at"]
+        read_only_fields = fields
+
+
+class IntentTransitionSerializer(serializers.Serializer):
+    state = serializers.ChoiceField(
+        choices=IntentState.choices, help_text="The new state")
+    reason = serializers.CharField(
+        required=False, allow_blank=True, max_length=500)

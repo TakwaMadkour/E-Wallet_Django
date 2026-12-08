@@ -1,0 +1,2608 @@
+openapi: 3.0.3
+info:
+  title: E-Wallet API
+  version: 1.0.0
+  description: |-
+    REST API of the E-Wallet system.
+
+    **Authentication:** call `POST /api/v1/auth/login/`, then click **Authorize** and paste the `access` token.
+
+    **Money:** requests use EGP with at most 2 decimals (`"amount": "150.50"`). Responses give both EGP (`amount`) and integer piastres (`amount_minor`, 100 = 1 EGP).
+
+    **Safe retries:** every deposit, withdrawal, transfer, reversal and intent needs an `Idempotency-Key` header.
+
+    **Errors:** always `{"error": {"code", "message", "data", "correlation_id"}}`.
+paths:
+  /api/v1/accounting/reconciliations/:
+    get:
+      operationId: accounting_reconciliations_list
+      summary: List past reconciliation runs
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - Admin - Accounting
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedReconciliationRunList'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+    post:
+      operationId: accounting_reconciliations_create
+      description: 'Checks that the wallet sub-ledger and the general ledger agree.
+        Result: passed or failed.'
+      summary: Run a reconciliation now
+      tags:
+      - Admin - Accounting
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReconciliationRun'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/accounting/trial-balance/:
+    get:
+      operationId: accounting_trial_balance_retrieve
+      summary: Trial balance (total debits must equal total credits)
+      tags:
+      - Admin - Accounting
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrialBalance'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/audit-logs/:
+    get:
+      operationId: audit_logs_list
+      summary: Audit trail, newest first
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - Admin - Audit
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAuditLogList'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/auth/login/:
+    post:
+      operationId: auth_login_create
+      description: Returns a short-lived access token and a refresh token. Limited
+        to 10 attempts per minute.
+      summary: Log in with email or phone
+      tags:
+      - Auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/auth/logout/:
+    post:
+      operationId: auth_logout_create
+      description: Invalidates the refresh token. (The access token simply expires
+        within minutes.)
+      summary: Log out
+      tags:
+      - Auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogoutRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LogoutRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LogoutRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '204':
+          description: No response body
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/auth/refresh/:
+    post:
+      operationId: auth_refresh_create
+      description: Send the refresh token. A NEW refresh token is returned and the
+        old one stops working.
+      summary: Get a new access token
+      tags:
+      - Auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenRefresh'
+          description: ''
+  /api/v1/auth/register/:
+    post:
+      operationId: auth_register_create
+      description: Creates the customer account and their wallet in one step.
+      summary: Register a new customer
+      tags:
+      - Auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/customers/:
+    get:
+      operationId: customers_list
+      description: 'Admin: list or search customers.'
+      summary: List or search customers
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: search
+        schema:
+          type: string
+        description: Matches name, email or phone
+      tags:
+      - Admin - Customers
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedUserList'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/customers/{user_id}/status/:
+    patch:
+      operationId: customers_status_partial_update
+      description: Inactive customers cannot log in or move money. The customer is
+        notified and the change is audited.
+      summary: Activate or deactivate a customer
+      parameters:
+      - in: path
+        name: user_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Admin - Customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCustomerStatusRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCustomerStatusRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCustomerStatusRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/intents/:
+    get:
+      operationId: intents_list
+      summary: List all intents (admin)
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - Intents
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedIntentList'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+    post:
+      operationId: intents_create
+      description: A request to be processed later. It never moves money or changes
+        a balance. Send the same Idempotency-Key to retry safely.
+      summary: Create an intent (customer)
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: A unique value (e.g. a UUID) that the client creates ONCE per
+          operation and re-sends unchanged when retrying. Same key + same request
+          = the original result is returned and nothing is posted twice. Same key
+          + a different request = 409.
+        required: true
+      tags:
+      - Intents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IntentCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/IntentCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/IntentCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Intent'
+          description: Created
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Intent'
+          description: 'Retry: the existing intent'
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/intents/{intent_id}/transition/:
+    post:
+      operationId: intents_transition_create
+      description: pending -> processing/failed/cancelled; processing -> completed/failed.
+        completed, failed and cancelled are final. The customer is notified.
+      summary: Move an intent to a new state (admin)
+      parameters:
+      - in: path
+        name: intent_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Intents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IntentTransitionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/IntentTransitionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/IntentTransitionRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Intent'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/ledger-entries/:
+    get:
+      operationId: ledger_entries_list
+      summary: List all wallet ledger entries
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - Admin - Transactions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedLedgerEntryList'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/notifications/:
+    get:
+      operationId: notifications_list
+      summary: My notifications, newest first
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - Notifications
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedNotificationList'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/notifications/{notification_id}/read/:
+    post:
+      operationId: notifications_read_create
+      summary: Mark a notification as read
+      parameters:
+      - in: path
+        name: notification_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Notifications
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notification'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/policies/:
+    get:
+      operationId: policies_list
+      summary: List transaction limits and fees
+      tags:
+      - Admin - Policies
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Policy'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/policies/{key}/:
+    put:
+      operationId: policies_update
+      description: 'Valid keys: max_single_minor, daily_transfer_minor, daily_withdrawal_minor,
+        transfer_fee_bps, transfer_fee_fixed_minor. Every change is audited.'
+      summary: Change a limit or fee
+      parameters:
+      - in: path
+        name: key
+        schema:
+          type: string
+        required: true
+      tags:
+      - Admin - Policies
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PolicyUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PolicyUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PolicyUpdateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicyValue'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/transactions/:
+    get:
+      operationId: transactions_list
+      summary: List all transactions
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - Admin - Transactions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedTransactionList'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/transactions/{transaction_id}/reverse/:
+    post:
+      operationId: transactions_reverse_create
+      description: Posts an offsetting transaction; the original is never edited.
+        Allowed once per transaction, and only if whoever received the money still
+        has it.
+      summary: Reverse a transaction
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: A unique value (e.g. a UUID) that the client creates ONCE per
+          operation and re-sends unchanged when retrying. Same key + same request
+          = the original result is returned and nothing is posted twice. Same key
+          + a different request = 409.
+        required: true
+      - in: path
+        name: transaction_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Admin - Transactions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReversalRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReversalRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReversalRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostingResult'
+          description: Posted
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostingResult'
+          description: 'Retry of an earlier request: the original result, nothing
+            new posted'
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/transactions/export/:
+    get:
+      operationId: transactions_export_retrieve
+      summary: Export all transactions (CSV download)
+      tags:
+      - Admin - Transactions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            text/csv:
+              schema:
+                type: string
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/users/me/:
+    get:
+      operationId: users_me_retrieve
+      summary: Get my profile
+      tags:
+      - Profile
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+    put:
+      operationId: users_me_update
+      description: Requires the current password.
+      summary: Update my profile (customers)
+      tags:
+      - Profile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ProfileUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProfileUpdateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/users/me/change-password/:
+    post:
+      operationId: users_me_change_password_create
+      description: All existing tokens stop working; log in again afterwards.
+      summary: Change my password
+      tags:
+      - Profile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/wallets/:
+    post:
+      operationId: wallets_create
+      summary: Create a wallet for a customer that has none
+      tags:
+      - Admin - Customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WalletCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WalletCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WalletCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Wallet'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/wallets/{wallet_id}/:
+    get:
+      operationId: wallets_retrieve
+      summary: Get a wallet and its balance (owner or admin)
+      parameters:
+      - in: path
+        name: wallet_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Wallets
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Wallet'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/wallets/{wallet_id}/deposit/:
+    post:
+      operationId: wallets_deposit_create
+      summary: Deposit into my wallet
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: A unique value (e.g. a UUID) that the client creates ONCE per
+          operation and re-sends unchanged when retrying. Same key + same request
+          = the original result is returned and nothing is posted twice. Same key
+          + a different request = 409.
+        required: true
+      - in: path
+        name: wallet_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Money
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AmountRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AmountRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AmountRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostingResult'
+          description: Posted
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostingResult'
+          description: 'Retry of an earlier request: the original result, nothing
+            new posted'
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/wallets/{wallet_id}/history/:
+    get:
+      operationId: wallets_history_list
+      summary: Wallet transaction history, newest first (owner or admin)
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: path
+        name: wallet_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Wallets
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedLedgerEntryList'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/wallets/{wallet_id}/statement/:
+    get:
+      operationId: wallets_statement_retrieve
+      description: Opening/closing balance, a running balance per line, and totals.
+        Owner or admin.
+      summary: Wallet statement (JSON)
+      parameters:
+      - in: query
+        name: end_date
+        schema:
+          type: string
+          format: date
+        description: YYYY-MM-DD (Cairo time), inclusive
+      - in: query
+        name: start_date
+        schema:
+          type: string
+          format: date
+        description: YYYY-MM-DD (Cairo time), inclusive
+      - in: path
+        name: wallet_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Statements
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Statement'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/wallets/{wallet_id}/statement/csv/:
+    get:
+      operationId: wallets_statement_csv_retrieve
+      summary: Wallet statement (CSV download)
+      parameters:
+      - in: query
+        name: end_date
+        schema:
+          type: string
+          format: date
+        description: YYYY-MM-DD (Cairo time), inclusive
+      - in: query
+        name: start_date
+        schema:
+          type: string
+          format: date
+        description: YYYY-MM-DD (Cairo time), inclusive
+      - in: path
+        name: wallet_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Statements
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            text/csv:
+              schema:
+                type: string
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/wallets/{wallet_id}/transfer/:
+    post:
+      operationId: wallets_transfer_create
+      description: The sender pays the amount plus the configured fee. The receiver's
+        balance is never shown.
+      summary: Transfer from my wallet to another wallet
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: A unique value (e.g. a UUID) that the client creates ONCE per
+          operation and re-sends unchanged when retrying. Same key + same request
+          = the original result is returned and nothing is posted twice. Same key
+          + a different request = 409.
+        required: true
+      - in: path
+        name: wallet_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Money
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TransferRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TransferRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostingResult'
+          description: Posted
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostingResult'
+          description: 'Retry of an earlier request: the original result, nothing
+            new posted'
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/wallets/{wallet_id}/withdraw/:
+    post:
+      operationId: wallets_withdraw_create
+      summary: Withdraw from my wallet
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: A unique value (e.g. a UUID) that the client creates ONCE per
+          operation and re-sends unchanged when retrying. Same key + same request
+          = the original result is returned and nothing is posted twice. Same key
+          + a different request = 409.
+        required: true
+      - in: path
+        name: wallet_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Money
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AmountRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AmountRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AmountRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostingResult'
+          description: Posted
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostingResult'
+          description: 'Retry of an earlier request: the original result, nothing
+            new posted'
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/wallets/me/:
+    get:
+      operationId: wallets_me_retrieve
+      summary: My wallet and balance
+      tags:
+      - Wallets
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Wallet'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+components:
+  schemas:
+    AmountRequest:
+      type: object
+      properties:
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          description: Amount in EGP with at most 2 decimals, e.g. 150.50
+      required:
+      - amount
+    AuditLog:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        actor_id:
+          type: integer
+          readOnly: true
+          nullable: true
+        action:
+          type: string
+          readOnly: true
+        entity_type:
+          type: string
+          readOnly: true
+        entity_id:
+          type: string
+          readOnly: true
+        old_value:
+          type: string
+          readOnly: true
+        new_value:
+          type: string
+          readOnly: true
+        reason:
+          type: string
+          readOnly: true
+        correlation_id:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - action
+      - actor_id
+      - correlation_id
+      - created_at
+      - entity_id
+      - entity_type
+      - id
+      - new_value
+      - old_value
+      - reason
+    ChangePasswordRequest:
+      type: object
+      properties:
+        current_password:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 128
+        new_password:
+          type: string
+          writeOnly: true
+          minLength: 1
+          description: At least 12 characters
+          maxLength: 128
+      required:
+      - current_password
+      - new_password
+    CurrencyEnum:
+      enum:
+      - EGP
+      type: string
+      description: '* `EGP` - Egyptian Pound'
+    ErrorDetail:
+      type: object
+      properties:
+        code:
+          type: string
+          description: Stable machine-readable code, e.g. INSUFFICIENT_FUNDS
+        message:
+          type: string
+          description: Human-readable explanation
+        data:
+          nullable: true
+          description: Extra details (field errors, balances...)
+        correlation_id:
+          type: string
+          nullable: true
+          description: Quote this when reporting a problem
+      required:
+      - code
+      - correlation_id
+      - data
+      - message
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          $ref: '#/components/schemas/ErrorDetail'
+      required:
+      - error
+    Intent:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        idempotency_key:
+          type: string
+          readOnly: true
+        user_id:
+          type: integer
+          readOnly: true
+        wallet_id:
+          type: integer
+          readOnly: true
+        counterparty_wallet_id:
+          type: integer
+          readOnly: true
+          nullable: true
+        operation:
+          allOf:
+          - $ref: '#/components/schemas/OperationEnum'
+          readOnly: true
+        amount:
+          type: string
+          readOnly: true
+        amount_minor:
+          type: integer
+          readOnly: true
+        state:
+          allOf:
+          - $ref: '#/components/schemas/StateEnum'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - amount
+      - amount_minor
+      - counterparty_wallet_id
+      - created_at
+      - id
+      - idempotency_key
+      - operation
+      - state
+      - updated_at
+      - user_id
+      - wallet_id
+    IntentCreateRequest:
+      type: object
+      properties:
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          description: Amount in EGP with at most 2 decimals, e.g. 150.50
+        wallet_id:
+          type: integer
+          minimum: 1
+          description: Your wallet
+        operation:
+          $ref: '#/components/schemas/OperationEnum'
+        counterparty_wallet_id:
+          type: integer
+          minimum: 1
+          nullable: true
+          description: Required for transfers
+      required:
+      - amount
+      - operation
+      - wallet_id
+    IntentTransitionRequest:
+      type: object
+      properties:
+        state:
+          allOf:
+          - $ref: '#/components/schemas/StateEnum'
+          description: |-
+            The new state
+
+            * `pending` - Pending
+            * `processing` - Processing
+            * `completed` - Completed
+            * `failed` - Failed
+            * `cancelled` - Cancelled
+        reason:
+          type: string
+          maxLength: 500
+      required:
+      - state
+    KeyEnum:
+      enum:
+      - max_single_minor
+      - daily_transfer_minor
+      - daily_withdrawal_minor
+      - transfer_fee_bps
+      - transfer_fee_fixed_minor
+      type: string
+      description: |-
+        * `max_single_minor` - Maximum single transaction (minor units)
+        * `daily_transfer_minor` - Daily transfer limit (minor units)
+        * `daily_withdrawal_minor` - Daily withdrawal limit (minor units)
+        * `transfer_fee_bps` - Transfer fee (basis points, 100 = 1%)
+        * `transfer_fee_fixed_minor` - Fixed transfer fee (minor units)
+    LedgerEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        wallet_id:
+          type: integer
+          readOnly: true
+        transaction_id:
+          type: integer
+          readOnly: true
+        transaction_type:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        amount:
+          type: string
+          readOnly: true
+          description: 'Signed: positive = money in, negative = money out (EGP)'
+        amount_minor:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - amount
+      - amount_minor
+      - created_at
+      - description
+      - id
+      - transaction_id
+      - transaction_type
+      - wallet_id
+    LoginRequest:
+      type: object
+      properties:
+        identifier:
+          type: string
+          minLength: 1
+          description: Email address or phone number
+          maxLength: 254
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 128
+      required:
+      - identifier
+      - password
+    LoginResponse:
+      type: object
+      properties:
+        access:
+          type: string
+          description: 'Short-lived token: send as ''Authorization: Bearer <access>'''
+        refresh:
+          type: string
+          description: Long-lived token used only to get a new access token
+        user:
+          $ref: '#/components/schemas/User'
+      required:
+      - access
+      - refresh
+      - user
+    LogoutRequest:
+      type: object
+      properties:
+        refresh:
+          type: string
+          minLength: 1
+      required:
+      - refresh
+    Notification:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        notification_type:
+          allOf:
+          - $ref: '#/components/schemas/NotificationTypeEnum'
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+        message:
+          type: string
+          readOnly: true
+        transaction_id:
+          type: integer
+          readOnly: true
+          nullable: true
+        is_read:
+          type: boolean
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - is_read
+      - message
+      - notification_type
+      - title
+      - transaction_id
+    NotificationTypeEnum:
+      enum:
+      - DEPOSIT
+      - WITHDRAWAL
+      - TRANSFER_SENT
+      - TRANSFER_RECEIVED
+      - TRANSACTION_REVERSED
+      - ACCOUNT_STATUS_CHANGED
+      - INTENT_STATE_CHANGED
+      type: string
+      description: |-
+        * `DEPOSIT` - Deposit completed
+        * `WITHDRAWAL` - Withdrawal completed
+        * `TRANSFER_SENT` - Transfer sent
+        * `TRANSFER_RECEIVED` - Money received
+        * `TRANSACTION_REVERSED` - Transaction reversed
+        * `ACCOUNT_STATUS_CHANGED` - Account status changed
+        * `INTENT_STATE_CHANGED` - Transaction request updated
+    OperationEnum:
+      enum:
+      - deposit
+      - withdrawal
+      - transfer
+      type: string
+      description: |-
+        * `deposit` - Deposit
+        * `withdrawal` - Withdrawal
+        * `transfer` - Transfer
+    PaginatedAuditLogList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditLog'
+    PaginatedIntentList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Intent'
+    PaginatedLedgerEntryList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/LedgerEntry'
+    PaginatedNotificationList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
+    PaginatedReconciliationRunList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReconciliationRun'
+    PaginatedTransactionList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Transaction'
+    PaginatedUserList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+    PatchedCustomerStatusRequest:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/UserStatusEnum'
+        reason:
+          type: string
+          maxLength: 500
+    Policy:
+      type: object
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        value:
+          type: integer
+          description: Piastres for limits and fixed fees; basis points for the fee
+            percentage
+      required:
+      - key
+      - label
+      - value
+    PolicyUpdateRequest:
+      type: object
+      properties:
+        value:
+          type: integer
+          minimum: 0
+        reason:
+          type: string
+          maxLength: 500
+      required:
+      - value
+    PolicyValue:
+      type: object
+      properties:
+        key:
+          allOf:
+          - $ref: '#/components/schemas/KeyEnum'
+          readOnly: true
+        value:
+          type: integer
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - key
+      - updated_at
+      - value
+    PostingResult:
+      type: object
+      properties:
+        transaction:
+          $ref: '#/components/schemas/Transaction'
+        replayed:
+          type: boolean
+          description: 'True when this was a retry of an earlier request: nothing
+            new was posted'
+        balance:
+          type: string
+          readOnly: true
+          nullable: true
+          description: Your wallet balance afterwards (EGP)
+        balance_minor:
+          type: integer
+          nullable: true
+          description: Same in piastres
+        fee:
+          type: string
+          readOnly: true
+          description: Transfer fee charged to the sender (EGP)
+        fee_minor:
+          type: integer
+      required:
+      - balance
+      - balance_minor
+      - fee
+      - fee_minor
+      - replayed
+      - transaction
+    ProfileUpdateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          minLength: 1
+          maxLength: 254
+        phone:
+          type: string
+          minLength: 1
+          maxLength: 20
+        current_password:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 128
+      required:
+      - current_password
+      - email
+      - name
+      - phone
+    ReconciliationRun:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ReconciliationStatusEnum'
+          readOnly: true
+        discrepancies:
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - discrepancies
+      - id
+      - status
+    ReconciliationStatusEnum:
+      enum:
+      - passed
+      - failed
+      type: string
+      description: |-
+        * `passed` - Passed
+        * `failed` - Failed
+    RegisterRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          minLength: 1
+          maxLength: 254
+        phone:
+          type: string
+          minLength: 1
+          description: Egyptian number, e.g. 01012345678 or +201012345678
+          maxLength: 20
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+          description: At least 12 characters
+          maxLength: 128
+      required:
+      - email
+      - name
+      - password
+      - phone
+    ReversalRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+    RoleEnum:
+      enum:
+      - customer
+      - admin
+      type: string
+      description: |-
+        * `customer` - Customer
+        * `admin` - Admin
+    StateEnum:
+      enum:
+      - pending
+      - processing
+      - completed
+      - failed
+      - cancelled
+      type: string
+      description: |-
+        * `pending` - Pending
+        * `processing` - Processing
+        * `completed` - Completed
+        * `failed` - Failed
+        * `cancelled` - Cancelled
+    Statement:
+      type: object
+      properties:
+        wallet_id:
+          type: integer
+        currency:
+          type: string
+        opening_balance:
+          type: string
+          readOnly: true
+        opening_balance_minor:
+          type: integer
+        closing_balance:
+          type: string
+          readOnly: true
+        closing_balance_minor:
+          type: integer
+        totals:
+          $ref: '#/components/schemas/StatementTotals'
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/StatementEntry'
+      required:
+      - closing_balance
+      - closing_balance_minor
+      - currency
+      - entries
+      - opening_balance
+      - opening_balance_minor
+      - totals
+      - wallet_id
+    StatementEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+        transaction_id:
+          type: integer
+        transaction_type:
+          type: string
+        effective_transaction_type:
+          type: string
+          description: 'For a reversal: the type of the transaction it reverses'
+        description:
+          type: string
+        amount:
+          type: string
+          readOnly: true
+        amount_minor:
+          type: integer
+        balance_after:
+          type: string
+          readOnly: true
+        balance_after_minor:
+          type: integer
+        transaction_amount_minor:
+          type: integer
+        reversal_of_transaction_id:
+          type: integer
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - amount
+      - amount_minor
+      - balance_after
+      - balance_after_minor
+      - created_at
+      - description
+      - effective_transaction_type
+      - id
+      - reversal_of_transaction_id
+      - transaction_amount_minor
+      - transaction_id
+      - transaction_type
+    StatementTotals:
+      type: object
+      properties:
+        deposits_minor:
+          type: integer
+        withdrawals_minor:
+          type: integer
+        incoming_transfers_minor:
+          type: integer
+        outgoing_transfers_minor:
+          type: integer
+        fees_paid_minor:
+          type: integer
+      required:
+      - deposits_minor
+      - fees_paid_minor
+      - incoming_transfers_minor
+      - outgoing_transfers_minor
+      - withdrawals_minor
+    TokenRefresh:
+      type: object
+      properties:
+        access:
+          type: string
+          readOnly: true
+        refresh:
+          type: string
+      required:
+      - access
+      - refresh
+    TokenRefreshRequest:
+      type: object
+      properties:
+        refresh:
+          type: string
+          minLength: 1
+      required:
+      - refresh
+    Transaction:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        transaction_type:
+          allOf:
+          - $ref: '#/components/schemas/TransactionTypeEnum'
+          readOnly: true
+        amount:
+          type: string
+          readOnly: true
+          description: Amount in EGP
+        amount_minor:
+          type: integer
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/TransactionStatusEnum'
+          readOnly: true
+        workflow_state:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        reversal_of_id:
+          type: integer
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - amount
+      - amount_minor
+      - created_at
+      - description
+      - id
+      - reversal_of_id
+      - status
+      - transaction_type
+      - workflow_state
+    TransactionStatusEnum:
+      enum:
+      - completed
+      type: string
+      description: '* `completed` - Completed'
+    TransactionTypeEnum:
+      enum:
+      - deposit
+      - withdrawal
+      - transfer
+      - reversal
+      type: string
+      description: |-
+        * `deposit` - Deposit
+        * `withdrawal` - Withdrawal
+        * `transfer` - Transfer
+        * `reversal` - Reversal
+    TransferRequest:
+      type: object
+      properties:
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          description: Amount in EGP with at most 2 decimals, e.g. 150.50
+        to_wallet_id:
+          type: integer
+          minimum: 1
+          description: Wallet ID of the receiver
+      required:
+      - amount
+      - to_wallet_id
+    TrialBalance:
+      type: object
+      properties:
+        accounts:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrialBalanceAccount'
+        total_debits:
+          type: integer
+        total_credits:
+          type: integer
+      required:
+      - accounts
+      - total_credits
+      - total_debits
+    TrialBalanceAccount:
+      type: object
+      properties:
+        account_code:
+          type: string
+        debit_minor:
+          type: integer
+        credit_minor:
+          type: integer
+      required:
+      - account_code
+      - credit_minor
+      - debit_minor
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+        phone:
+          type: string
+          readOnly: true
+        role:
+          allOf:
+          - $ref: '#/components/schemas/RoleEnum'
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/UserStatusEnum'
+          readOnly: true
+        wallet_id:
+          type: integer
+          readOnly: true
+          description: Null for admins (they have no wallet)
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - email
+      - id
+      - name
+      - phone
+      - role
+      - status
+      - wallet_id
+    UserStatusEnum:
+      enum:
+      - active
+      - inactive
+      type: string
+      description: |-
+        * `active` - Active
+        * `inactive` - Inactive
+    Wallet:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        user_id:
+          type: integer
+          readOnly: true
+        currency:
+          allOf:
+          - $ref: '#/components/schemas/CurrencyEnum'
+          readOnly: true
+        balance:
+          type: string
+          readOnly: true
+          description: Current balance in EGP
+        balance_minor:
+          type: integer
+          readOnly: true
+          description: Current balance in piastres (100 = 1 EGP)
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - balance
+      - balance_minor
+      - created_at
+      - currency
+      - id
+      - user_id
+    WalletCreateRequest:
+      type: object
+      properties:
+        user_id:
+          type: integer
+          minimum: 1
+      required:
+      - user_id
+  securitySchemes:
+    jwtAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

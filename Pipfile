@@ -6,11 +6,12 @@ name = "pypi"
 [packages]
 django = "*"
 typing-extensions = "*"
-djangorestframework = "*"
 psycopg2-binary = "*"
-drf-spectacular = "*"
 email-validator = "*"
 phonenumbers = "*"
+djangorestframework = "*"
+djangorestframework-simplejwt = "*"
+drf-spectacular = "*"
 
 [dev-packages]
 
