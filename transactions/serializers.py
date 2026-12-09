@@ -72,7 +72,7 @@ class LedgerEntrySerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
-# ---------------------------------------------------------------- statements
+# statements
 class StatementQuerySerializer(serializers.Serializer):
     start_date = serializers.DateField(
         required=False, help_text="YYYY-MM-DD (Cairo time), inclusive")
@@ -115,7 +115,7 @@ class StatementSerializer(serializers.Serializer):
     entries = StatementEntrySerializer(many=True)
 
 
-# ---------------------------------------------------------------- intents
+# intents
 class IntentCreateSerializer(AmountSerializer):
     wallet_id = serializers.IntegerField(min_value=1, help_text="Your wallet")
     operation = serializers.ChoiceField(choices=IntentOperation.choices)

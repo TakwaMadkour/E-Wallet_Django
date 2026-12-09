@@ -35,7 +35,7 @@ class PostingResult:
     receiver_balance_minor: int | None = None     # transfers only
 
 
-# ---------------------------------------------------------------- helpers
+# helpers
 def _clean_key(key) -> str:
     if not isinstance(key, str) or not key.strip():
         raise InvalidInput("An idempotency key is required.",
@@ -119,7 +119,7 @@ def _fee_of(tx) -> int:
     return -int(out) - tx.amount_minor
 
 
-# ---------------------------------------------------------------- deposit / withdraw
+# deposit / withdraw
 def deposit(*, actor, wallet_id, amount, idempotency_key) -> PostingResult:
     return _post_single(actor=actor, wallet_id=wallet_id, amount=amount,
                         idempotency_key=idempotency_key, kind=TransactionType.DEPOSIT.value)
@@ -186,7 +186,7 @@ def _post_single(*, actor, wallet_id, amount, idempotency_key, kind) -> PostingR
     return PostingResult(tx, False, balance_after)
 
 
-# ---------------------------------------------------------------- transfer
+# transfer
 def transfer(*, actor, sender_wallet_id, receiver_wallet_id, amount, idempotency_key) -> PostingResult:
     key = _clean_key(idempotency_key)
     minor = to_minor_units(amount)
@@ -264,7 +264,7 @@ def transfer(*, actor, sender_wallet_id, receiver_wallet_id, amount, idempotency
     return PostingResult(tx, False, sender_after, fee_minor=fee, receiver_balance_minor=receiver_after)
 
 
-# ---------------------------------------------------------------- reversal (admin only)
+# reversal (admin only)
 def reverse(*, actor, transaction_id, idempotency_key, reason="Administrative reversal") -> PostingResult:
     """Post an offsetting transaction. The original is never edited (except its workflow state)."""
     require_admin(actor)
@@ -346,7 +346,7 @@ def reverse(*, actor, transaction_id, idempotency_key, reason="Administrative re
     return PostingResult(reversal, False)
 
 
-# ---------------------------------------------------------------- admin read queries
+# admin read queries
 def list_transactions(*, actor):
     require_admin(actor)
     return Transaction.objects.select_related("workflow")

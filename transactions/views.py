@@ -39,7 +39,7 @@ def _csv_response(text, filename):
     return response
 
 
-# ---------------------------------------------------------------- customer money operations
+# customer money operations
 class DepositView(APIView):
     permission_classes = [IsAuthenticated, IsCustomerRole]
 
@@ -97,7 +97,7 @@ class TransferView(APIView):
         return _posting_response(result)
 
 
-# ---------------------------------------------------------------- statements
+# statements
 class StatementView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -136,7 +136,7 @@ class StatementCsvView(APIView):
         return _csv_response(statements.statement_to_csv(statement), f"statement_wallet_{wallet_id}.csv")
 
 
-# ---------------------------------------------------------------- admin: transactions
+# admin: transactions
 class TransactionListView(ListAPIView):
     permission_classes = [IsAuthenticated, IsAdminRole]
     serializer_class = TransactionSerializer
@@ -197,7 +197,7 @@ class TransactionReportView(APIView):
         return _csv_response(statements.admin_report_to_csv(actor=request.user), "transactions_report.csv")
 
 
-# ---------------------------------------------------------------- intents
+# intents
 @extend_schema_view(
     get=extend_schema(tags=["Intents"], summary="List all intents (admin)",
                       responses={200: IntentSerializer(many=True), **errors(401, 403)}),

@@ -13,7 +13,7 @@ from wallets import services as wallet_services
 from .models import User, UserRole, UserStatus
 
 
-# ---------------------------------------------------------------- registration & login
+# registration & login
 def register_customer(*, name, email, phone, password) -> User:
     """Create a customer AND their wallet in one atomic step."""
     if not all(isinstance(x, str) and x.strip() for x in (name, email, phone, password)):
@@ -65,7 +65,7 @@ def authenticate(*, identifier, password) -> User:
     return user
 
 
-# ---------------------------------------------------------------- own profile
+# own profile
 def update_profile(*, user, current_password, name, email, phone) -> User:
     require_customer(user)
     if not all(isinstance(x, str) and x.strip() for x in (name, email, phone)):
@@ -109,7 +109,7 @@ def change_password(*, user, current_password, new_password) -> None:
         )
 
 
-# ---------------------------------------------------------------- admin: customer management
+# admin: customer management
 def list_customers(*, actor):
     require_admin(actor)
     return User.objects.filter(role=UserRole.CUSTOMER).select_related("wallet")
