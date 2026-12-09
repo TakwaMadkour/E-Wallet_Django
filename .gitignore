@@ -1,0 +1,25 @@
+# secrets and local config
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Django
+staticfiles/
+db.sqlite3
+
+# generated
+schema.yml
+
+# editors / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# test tooling
+.coverage
+htmlcov/

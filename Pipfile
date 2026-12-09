@@ -12,6 +12,8 @@ phonenumbers = "*"
 djangorestframework = "*"
 djangorestframework-simplejwt = "*"
 drf-spectacular = "*"
+django-environ = "*"
+whitenoise = "*"
 
 [dev-packages]
 
