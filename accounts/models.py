@@ -1,15 +1,21 @@
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
 from django.db import models
 
+# enum (value, label)
+
 
 class UserRole(models.TextChoices):
     CUSTOMER = "customer", "Customer"
     ADMIN = "admin", "Admin"
 
+# enum (value, label)
+
 
 class UserStatus(models.TextChoices):
     ACTIVE = "active", "Active"
     INACTIVE = "inactive", "Inactive"
+
+# for running the command createsuperuser
 
 
 class UserManager(BaseUserManager):

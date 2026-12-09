@@ -1,5 +1,7 @@
 from django.db import models
 
+# enum (value, label)
+
 
 class PolicyKey(models.TextChoices):
     MAX_SINGLE = "max_single_minor", "Maximum single transaction (minor units)"
@@ -9,7 +11,7 @@ class PolicyKey(models.TextChoices):
     TRANSFER_FEE_FIXED = "transfer_fee_fixed_minor", "Fixed transfer fee (minor units)"
 
 
-# Used when a policy row does not exist yet (same defaults as the desktop app).
+# Used when a policy row does not exist yet.
 DEFAULT_POLICY_VALUES = {
     PolicyKey.MAX_SINGLE: 100_000_000,
     PolicyKey.DAILY_TRANSFER: 200_000_000,

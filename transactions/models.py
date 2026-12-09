@@ -5,18 +5,18 @@ from django.db.models import Q
 from core.models import ImmutableModel
 
 
-# ---------- choices ----------
+# enum(value, label)
 class TransactionType(models.TextChoices):
     DEPOSIT = "deposit", "Deposit"
     WITHDRAWAL = "withdrawal", "Withdrawal"
     TRANSFER = "transfer", "Transfer"
     REVERSAL = "reversal", "Reversal"
 
-
+# enum(value, label)
 class TransactionStatus(models.TextChoices):
     COMPLETED = "completed", "Completed"
 
-
+# enum(value, label)
 class WorkflowState(models.TextChoices):
     PENDING = "pending", "Pending"
     PROCESSING = "processing", "Processing"
@@ -25,13 +25,13 @@ class WorkflowState(models.TextChoices):
     CANCELLED = "cancelled", "Cancelled"
     REVERSED = "reversed", "Reversed"
 
-
+# enum(value, label)
 class IntentOperation(models.TextChoices):
     DEPOSIT = "deposit", "Deposit"
     WITHDRAWAL = "withdrawal", "Withdrawal"
     TRANSFER = "transfer", "Transfer"
 
-
+# enum(value, label)
 class IntentState(models.TextChoices):
     PENDING = "pending", "Pending"
     PROCESSING = "processing", "Processing"
@@ -40,7 +40,7 @@ class IntentState(models.TextChoices):
     CANCELLED = "cancelled", "Cancelled"
 
 
-# ---------- posted money movements (immutable) ----------
+# posted money movements (immutable) 
 class Transaction(ImmutableModel):
     """An immutable record of a financial event (deposit, withdrawal, transfer, reversal)."""
 
@@ -81,7 +81,7 @@ class LedgerEntry(ImmutableModel):
     wallet = models.ForeignKey(
         "wallets.Wallet", on_delete=models.PROTECT, related_name="ledger_entries"
     )
-    amount_minor = models.BigIntegerField()  # signed
+    amount_minor = models.BigIntegerField()  # signed to indicate money in(+) or out(-)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -94,7 +94,7 @@ class LedgerEntry(ImmutableModel):
         ]
 
 
-# ---------- workflow of posted transactions ----------
+# workflow of posted transactions 
 class TransactionWorkflow(models.Model):
     """Current state of a posted transaction (mutable: completed -> reversed)."""
 
@@ -124,7 +124,7 @@ class TransactionStateEvent(ImmutableModel):
         ordering = ["id"]
 
 
-# ---------- async "intents" (requests that do NOT move money yet) ----------
+# async "intents" (requests that do NOT move money yet) 
 class TransactionIntent(models.Model):
     """A request waiting for processing. Creating one never changes any balance."""
 

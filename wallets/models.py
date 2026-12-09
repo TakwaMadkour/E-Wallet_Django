@@ -6,7 +6,7 @@ class Wallet(models.Model):
     """
     One wallet per customer.
 
-    NOTE: there is deliberately NO balance column (same rule as the desktop app).
+    NOTE: there is deliberately NO balance column.
     The balance is always SUM(ledger_entries.amount_minor) for the wallet.
     """
 

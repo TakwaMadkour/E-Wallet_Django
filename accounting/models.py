@@ -3,13 +3,13 @@ from django.db.models import Q
 
 from core.models import ImmutableModel
 
-
+# enum(value, label)
 class AccountCode(models.TextChoices):
     CASH = "cash", "Cash"
     WALLET_LIABILITY = "wallet_liability", "Wallet liability"
     FEE_REVENUE = "fee_revenue", "Fee revenue"
 
-
+# enum(value, label)
 class ReconciliationStatus(models.TextChoices):
     PASSED = "passed", "Passed"
     FAILED = "failed", "Failed"
@@ -25,7 +25,7 @@ class JournalLine(ImmutableModel):
         "transactions.Transaction", on_delete=models.PROTECT, related_name="journal_lines"
     )
     account_code = models.CharField(max_length=30, choices=AccountCode.choices)
-    # Replaces the desktop app's loose integer `account_id`: the wallet this line belongs to.
+    # the wallet this line belongs to.
     wallet = models.ForeignKey(
         "wallets.Wallet", null=True, blank=True, on_delete=models.PROTECT,
         related_name="journal_lines",

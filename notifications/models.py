@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.db import models
 
-
+# enum(value, label)
 class NotificationType(models.TextChoices):
     DEPOSIT = "DEPOSIT", "Deposit completed"
     WITHDRAWAL = "WITHDRAWAL", "Withdrawal completed"
