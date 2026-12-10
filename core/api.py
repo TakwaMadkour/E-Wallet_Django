@@ -15,7 +15,7 @@ from .exceptions import ServiceError
 from .observability import get_correlation_id
 
 
-# ---------------------------------------------------------------- errors
+# errors
 def _error_body(code, message, data=None):
     return {"error": {"code": code, "message": message, "data": data,
                       "correlation_id": get_correlation_id()}}
@@ -66,7 +66,7 @@ def errors(*status_codes):
     return {code: ErrorResponseSerializer for code in status_codes}
 
 
-# ---------------------------------------------------------------- permissions
+# permissions
 class IsAdminRole(BasePermission):
     message = "Administrator access required."
 
@@ -83,14 +83,14 @@ class IsCustomerRole(BasePermission):
         return bool(user and user.is_authenticated and user.role == UserRole.CUSTOMER)
 
 
-# ---------------------------------------------------------------- pagination
+# pagination
 class StandardPagination(PageNumberPagination):
     page_size = 20
     page_size_query_param = "page_size"
     max_page_size = 100
 
 
-# ---------------------------------------------------------------- idempotency header
+# idempotency header
 IDEMPOTENCY_KEY_PARAM = OpenApiParameter(
     name="Idempotency-Key", type=OpenApiTypes.STR, location=OpenApiParameter.HEADER, required=True,
     description=(
@@ -105,7 +105,7 @@ def get_idempotency_key(request) -> str:
     return request.headers.get("Idempotency-Key", "")
 
 
-# ---------------------------------------------------------------- money in responses
+# money in responses
 @extend_schema_field(OpenApiTypes.STR)
 class MoneyField(serializers.Field):
     """Read-only. Shows an amount stored in piastres as EGP with 2 decimals (15050 -> "150.50")."""
