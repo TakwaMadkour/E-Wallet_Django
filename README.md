@@ -614,9 +614,5 @@ sub-ledger and the general ledger agree, and stores the result. Run it regularly
 | View audit logs                        | `GET /audit-logs/`                                                    |
 | View / transition intents              | `GET /intents/`, `POST /intents/{id}/transition/`                     |
 
-Differences worth knowing: the console's session and `Result` objects became JWT tokens and
-`ServiceError` exceptions; "create the first admin" became `createsuperuser`; file exports are now
-HTTP downloads; SQLite's `BEGIN IMMEDIATE` became PostgreSQL row locks; SQLite triggers became
-PostgreSQL triggers; "today" for daily limits follows Cairo time instead of UTC.
 
 ---
