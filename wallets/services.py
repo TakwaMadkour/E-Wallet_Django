@@ -1,9 +1,10 @@
-from django.db.models import BigIntegerField, Sum, Value
+from django.db.models import BigIntegerField, OuterRef, Subquery, Sum, Value
 from django.db.models.functions import Coalesce
 
-from accounts.models import User, UserRole
-from core.access import authorize_wallet, require_admin
+from accounts.models import User, UserRole, UserStatus
+from core.access import authorize_wallet, require_admin, require_customer
 from core.exceptions import Conflict, NotFound
+from core.validators import normalize_phone
 from transactions.models import LedgerEntry
 
 from .models import Wallet
@@ -71,4 +72,49 @@ def history(*, wallet_id, actor):
         LedgerEntry.objects.filter(wallet=wallet)
         .select_related("transaction")
         .order_by("-id")
+    )
+
+
+# receiver lookup and balances for lists
+def mask_name(name) -> str:
+    """'Sara Samir Hassan' -> 'Sara S. H.'  (the first name stays, the other names become initials)."""
+    parts = str(name).split()
+    if not parts:
+        return ""
+    return " ".join([parts[0]] + [f"{part[0]}." for part in parts[1:]])
+
+
+def lookup_recipient(*, actor, phone) -> dict:
+    """
+    For the transfer screen: find the wallet that belongs to a phone number.
+    Only an ACTIVE CUSTOMER's wallet is found, and only a MASKED name is returned. An unknown number,
+    an inactive customer and an admin all give the same 404, so nothing else is revealed.
+    """
+    require_customer(actor)
+    phone = normalize_phone(phone)
+    wallet = (
+        Wallet.objects.select_related("user")
+        .filter(user__phone=phone, user__role=UserRole.CUSTOMER, user__status=UserStatus.ACTIVE)
+        .first()
+    )
+    if wallet is None:
+        raise NotFound("No wallet was found for this phone number.", code="RECIPIENT_NOT_FOUND")
+    return {"wallet_id": wallet.pk, "display_name": mask_name(wallet.user.name)}
+
+
+def with_user_balance(users):
+    """
+    Adds `balance_minor` to a queryset of users: the SUM of the ledger entries of their wallet.
+    It is calculated when the list is read. It is never stored in a column.
+    """
+    ledger_total = (
+        LedgerEntry.objects.filter(wallet__user=OuterRef("pk"))
+        .values("wallet__user")
+        .annotate(total=Sum("amount_minor"))
+        .values("total")
+    )
+    return users.annotate(
+        balance_minor=Coalesce(
+            Subquery(ledger_total, output_field=BigIntegerField()), Value(0), output_field=BigIntegerField()
+        )
     )

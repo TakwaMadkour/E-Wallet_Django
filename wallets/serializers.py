@@ -21,3 +21,12 @@ class WalletSerializer(serializers.ModelSerializer):
 
 class WalletCreateSerializer(serializers.Serializer):
     user_id = serializers.IntegerField(min_value=1)
+
+
+class RecipientLookupQuerySerializer(serializers.Serializer):
+    phone = serializers.CharField(max_length=20, help_text="Egyptian number, e.g. 01012345678 or +201012345678")
+
+
+class RecipientSerializer(serializers.Serializer):
+    wallet_id = serializers.IntegerField(help_text="Use this as to_wallet_id when transferring")
+    display_name = serializers.CharField(help_text="Masked name for the confirmation step, e.g. 'Sara S.'")

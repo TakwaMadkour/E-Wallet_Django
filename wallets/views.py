@@ -5,14 +5,17 @@ from rest_framework import status
 from rest_framework.generics import ListAPIView
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from core.api import IsAdminRole, errors
+from core.api import IsAdminRole, IsCustomerRole, errors
 from transactions.models import LedgerEntry
 from transactions.serializers import LedgerEntrySerializer
 
 from . import services
-from .serializers import WalletCreateSerializer, WalletSerializer
+from .serializers import (
+    RecipientLookupQuerySerializer, RecipientSerializer, WalletCreateSerializer, WalletSerializer,
+)
 
 
 class MyWalletView(APIView):
@@ -62,3 +65,23 @@ class WalletHistoryView(ListAPIView):
         if getattr(self, "swagger_fake_view", False):
             return LedgerEntry.objects.none()
         return services.history(wallet_id=self.kwargs["wallet_id"], actor=self.request.user)
+
+
+class RecipientLookupView(APIView):
+    permission_classes = [IsAuthenticated, IsCustomerRole]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "lookup"
+
+    @extend_schema(
+        tags=["Wallets"], summary="Find the receiver of a transfer by phone number",
+        description=("For the transfer screen. Returns the wallet id and a MASKED name (for example 'Sara S.') "
+                     "so the sender can check who they are paying. Unknown, inactive and admin numbers all "
+                     "return the same 404. Limited to 20 lookups per minute."),
+        parameters=[RecipientLookupQuerySerializer],
+        responses={200: RecipientSerializer, **errors(400, 401, 403, 404, 429)},
+    )
+    def get(self, request):
+        query = RecipientLookupQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        recipient = services.lookup_recipient(actor=request.user, phone=query.validated_data["phone"])
+        return Response(RecipientSerializer(recipient).data)
