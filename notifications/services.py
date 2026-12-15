@@ -15,9 +15,16 @@ def enqueue(*, user_id, notification_type, title, message, transaction=None) -> 
     )
 
 
-def list_for_user(*, actor):
+def list_for_user(*, actor, unread_only=False):
     require_authenticated(actor)
-    return Notification.objects.filter(user=actor)
+    notifications = Notification.objects.filter(user=actor)
+    return notifications.filter(is_read=False) if unread_only else notifications
+
+
+def unread_count(*, actor) -> int:
+    """How many notifications the user has not read yet (for the bell badge)."""
+    require_authenticated(actor)
+    return Notification.objects.filter(user=actor, is_read=False).count()
 
 
 def mark_read(*, actor, notification_id) -> Notification:
