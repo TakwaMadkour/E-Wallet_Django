@@ -112,7 +112,9 @@ def change_password(*, user, current_password, new_password) -> None:
 # admin: customer management
 def list_customers(*, actor):
     require_admin(actor)
-    return User.objects.filter(role=UserRole.CUSTOMER).select_related("wallet")
+    return wallet_services.with_user_balance(
+        User.objects.filter(role=UserRole.CUSTOMER).select_related("wallet")
+    )
 
 
 def search_customers(*, actor, term):

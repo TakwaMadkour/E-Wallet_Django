@@ -17,8 +17,8 @@ from core.exceptions import InvalidInput
 from . import services
 from .models import User, UserStatus
 from .serializers import (
-    ChangePasswordSerializer, CustomerStatusSerializer, LoginResponseSerializer, LoginSerializer,
-    LogoutSerializer, ProfileUpdateSerializer, RegisterSerializer, UserSerializer,
+    ChangePasswordSerializer, CustomerListSerializer, CustomerStatusSerializer, LoginResponseSerializer,
+    LoginSerializer, LogoutSerializer, ProfileUpdateSerializer, RegisterSerializer, UserSerializer,
 )
 
 
@@ -131,13 +131,13 @@ class ChangePasswordView(APIView):
 class CustomerListView(ListAPIView):
     """Admin: list or search customers."""
     permission_classes = [IsAuthenticated, IsAdminRole]
-    serializer_class = UserSerializer
+    serializer_class = CustomerListSerializer
 
     @extend_schema(
         tags=["Admin - Customers"], summary="List or search customers",
         parameters=[OpenApiParameter(
             "search", str, description="Matches name, email or phone")],
-        responses={200: UserSerializer(many=True), **errors(401, 403)},
+        responses={200: CustomerListSerializer(many=True), **errors(401, 403)},
     )
     def get(self, request, *args, **kwargs):
         return super().get(request, *args, **kwargs)

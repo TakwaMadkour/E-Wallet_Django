@@ -2,6 +2,7 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from core.api import MoneyField
 from .models import User, UserStatus
 
 
@@ -70,3 +71,16 @@ class CustomerStatusSerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=UserStatus.choices)
     reason = serializers.CharField(
         required=False, allow_blank=True, max_length=500)
+
+
+class CustomerListSerializer(UserSerializer):
+    """The admin's customers table: the usual user fields plus the wallet balance."""
+
+    balance = MoneyField(source="balance_minor",
+                         help_text="Wallet balance in EGP (calculated from the ledger)")
+    balance_minor = serializers.IntegerField(
+        read_only=True, help_text="Same in piastres")
+
+    class Meta(UserSerializer.Meta):
+        fields = UserSerializer.Meta.fields + ["balance", "balance_minor"]
+        read_only_fields = fields
