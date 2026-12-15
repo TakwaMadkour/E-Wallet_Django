@@ -331,7 +331,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PaginatedUserList'
+                $ref: '#/components/schemas/PaginatedCustomerListList'
           description: ''
         '401':
           content:
@@ -582,6 +582,46 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
+  /api/v1/intents/mine/:
+    get:
+      operationId: intents_mine_list
+      summary: My intents, newest first (customer)
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - Intents
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedIntentList'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
   /api/v1/ledger-entries/:
     get:
       operationId: ledger_entries_list
@@ -625,6 +665,8 @@ paths:
   /api/v1/notifications/:
     get:
       operationId: notifications_list
+      description: '`unread_count` is the total number of unread notifications, even
+        when `unread=true` filters the list. Use it for the bell badge.'
       summary: My notifications, newest first
       parameters:
       - name: page
@@ -639,6 +681,11 @@ paths:
         description: Number of results to return per page.
         schema:
           type: integer
+      - in: query
+        name: unread
+        schema:
+          type: boolean
+        description: true = list only the unread notifications
       tags:
       - Notifications
       security:
@@ -1468,6 +1515,66 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
+  /api/v1/wallets/{wallet_id}/transfer/quote/:
+    post:
+      operationId: wallets_transfer_quote_create
+      description: For the confirmation screen. Nothing is saved and no Idempotency-Key
+        is needed. If a limit or the balance would stop the transfer, the answer is
+        still 200 with can_transfer = false and the reason in `problem`.
+      summary: 'Preview a transfer: fee, total and balance afterwards'
+      parameters:
+      - in: path
+        name: wallet_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Money
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TransferRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TransferRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferQuote'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
   /api/v1/wallets/{wallet_id}/withdraw/:
     post:
       operationId: wallets_withdraw_create
@@ -1548,6 +1655,64 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
         '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/wallets/lookup/:
+    get:
+      operationId: wallets_lookup_retrieve
+      description: For the transfer screen. Returns the wallet id and a MASKED name
+        (for example 'Sara S.') so the sender can check who they are paying. Unknown,
+        inactive and admin numbers all return the same 404. Limited to 20 lookups
+        per minute.
+      summary: Find the receiver of a transfer by phone number
+      parameters:
+      - in: query
+        name: phone
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 20
+        description: Egyptian number, e.g. 01012345678 or +201012345678
+        required: true
+      tags:
+      - Wallets
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recipient'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '429':
           content:
             application/json:
               schema:
@@ -1660,6 +1825,59 @@ components:
       - EGP
       type: string
       description: '* `EGP` - Egyptian Pound'
+    CustomerList:
+      type: object
+      description: 'The admin''s customers table: the usual user fields plus the wallet
+        balance.'
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+        phone:
+          type: string
+          readOnly: true
+        role:
+          allOf:
+          - $ref: '#/components/schemas/RoleEnum'
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/UserStatusEnum'
+          readOnly: true
+        wallet_id:
+          type: integer
+          readOnly: true
+          description: Null for admins (they have no wallet)
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        balance:
+          type: string
+          readOnly: true
+          description: Wallet balance in EGP (calculated from the ledger)
+        balance_minor:
+          type: integer
+          readOnly: true
+          description: Same in piastres
+      required:
+      - balance
+      - balance_minor
+      - created_at
+      - email
+      - id
+      - name
+      - phone
+      - role
+      - status
+      - wallet_id
     ErrorDetail:
       type: object
       properties:
@@ -1960,6 +2178,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AuditLog'
+    PaginatedCustomerListList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/CustomerList'
     PaginatedIntentList:
       type: object
       required:
@@ -2011,6 +2252,7 @@ components:
       required:
       - count
       - results
+      - unread_count
       properties:
         count:
           type: integer
@@ -2029,6 +2271,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Notification'
+        unread_count:
+          type: integer
+          example: 3
     PaginatedReconciliationRunList:
       type: object
       required:
@@ -2075,29 +2320,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Transaction'
-    PaginatedUserList:
-      type: object
-      required:
-      - count
-      - results
-      properties:
-        count:
-          type: integer
-          example: 123
-        next:
-          type: string
-          nullable: true
-          format: uri
-          example: http://api.example.org/accounts/?page=4
-        previous:
-          type: string
-          nullable: true
-          format: uri
-          example: http://api.example.org/accounts/?page=2
-        results:
-          type: array
-          items:
-            $ref: '#/components/schemas/User'
     PatchedCustomerStatusRequest:
       type: object
       properties:
@@ -2207,6 +2429,18 @@ components:
       - email
       - name
       - phone
+    Recipient:
+      type: object
+      properties:
+        wallet_id:
+          type: integer
+          description: Use this as to_wallet_id when transferring
+        display_name:
+          type: string
+          description: Masked name for the confirmation step, e.g. 'Sara S.'
+      required:
+      - display_name
+      - wallet_id
     ReconciliationRun:
       type: object
       properties:
@@ -2469,6 +2703,72 @@ components:
         * `withdrawal` - Withdrawal
         * `transfer` - Transfer
         * `reversal` - Reversal
+    TransferQuote:
+      type: object
+      properties:
+        amount:
+          type: string
+          readOnly: true
+        amount_minor:
+          type: integer
+        fee:
+          type: string
+          readOnly: true
+          description: Fee charged to the sender (EGP)
+        fee_minor:
+          type: integer
+        total:
+          type: string
+          readOnly: true
+          description: 'amount + fee: what the sender pays (EGP)'
+        total_minor:
+          type: integer
+        balance:
+          type: string
+          readOnly: true
+          description: The sender's balance right now (EGP)
+        balance_minor:
+          type: integer
+        balance_after:
+          type: string
+          readOnly: true
+          nullable: true
+          description: Balance after the transfer; null when it would not be allowed
+        balance_after_minor:
+          type: integer
+          nullable: true
+        can_transfer:
+          type: boolean
+          description: False when a limit or the balance would stop it
+        problem:
+          allOf:
+          - $ref: '#/components/schemas/TransferQuoteProblem'
+          nullable: true
+          description: Why it is not allowed, or null
+      required:
+      - amount
+      - amount_minor
+      - balance
+      - balance_after
+      - balance_after_minor
+      - balance_minor
+      - can_transfer
+      - fee
+      - fee_minor
+      - problem
+      - total
+      - total_minor
+    TransferQuoteProblem:
+      type: object
+      properties:
+        code:
+          type: string
+          description: For example INSUFFICIENT_FUNDS, DAILY_LIMIT_EXCEEDED
+        message:
+          type: string
+      required:
+      - code
+      - message
     TransferRequest:
       type: object
       properties:
