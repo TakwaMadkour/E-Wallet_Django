@@ -355,3 +355,54 @@ def list_transactions(*, actor):
 def list_ledger_entries(*, actor):
     require_admin(actor)
     return LedgerEntry.objects.select_related("transaction").order_by("-id")
+
+# transfer preview (changes nothing)
+@dataclass(frozen=True)
+class TransferQuote:
+    amount_minor: int
+    fee_minor: int
+    total_minor: int                     # amount + fee: what the sender pays
+    balance_minor: int                   # the sender's balance right now
+    balance_after_minor: int | None      # None when the transfer would not be allowed
+    can_transfer: bool
+    problem: dict | None                 # {"code": ..., "message": ...} when can_transfer is False
+
+
+def quote_transfer(*, actor, sender_wallet_id, receiver_wallet_id, amount) -> TransferQuote:
+    """
+    "What would this transfer cost?" for the confirmation screen. It writes NOTHING.
+    Mistakes in the request raise errors, exactly like a real transfer. Rules that depend on the
+    current situation (limits, balance) are reported inside the quote with can_transfer = False.
+    """
+    minor = to_minor_units(amount)
+    if sender_wallet_id == receiver_wallet_id:
+        raise InvalidInput("You cannot transfer to your own wallet.", code="SAME_WALLET")
+    wallets = {
+        w.pk: w
+        for w in Wallet.objects.select_related("user").filter(pk__in=[sender_wallet_id, receiver_wallet_id])
+    }
+    sender = _require_wallet(wallets, sender_wallet_id)
+    receiver = _require_wallet(wallets, receiver_wallet_id)
+    authorize_wallet(sender, actor)
+    if sender.user.status != UserStatus.ACTIVE or receiver.user.status != UserStatus.ACTIVE:
+        raise Forbidden("Both accounts must be active.", code="ACCOUNT_INACTIVE")
+
+    fee = policy_services.calculate_transfer_fee(minor)
+    total = minor + fee
+    balance = wallet_services.get_balance_minor(sender.pk)
+    problem = None
+    try:
+        policy_services.validate_transaction(
+            kind=TransactionType.TRANSFER.value, amount_minor=minor, wallet=sender)
+        if fee < 0 or total > MAX_MINOR:
+            raise BusinessRuleViolation("Configured fee exceeds the supported monetary range.",
+                                        code="INVALID_FEE_POLICY")
+        if balance < total:
+            raise BusinessRuleViolation("Insufficient wallet balance.", code="INSUFFICIENT_FUNDS")
+    except BusinessRuleViolation as exc:
+        problem = {"code": exc.code, "message": exc.message}
+    return TransferQuote(
+        amount_minor=minor, fee_minor=fee, total_minor=total, balance_minor=balance,
+        balance_after_minor=None if problem else balance - total,
+        can_transfer=problem is None, problem=problem,
+    )

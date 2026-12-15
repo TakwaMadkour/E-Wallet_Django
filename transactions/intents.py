@@ -119,3 +119,9 @@ def transition_intent(*, actor, intent_id, new_state, reason=None) -> Transactio
 def list_intents(*, actor):
     require_admin(actor)
     return TransactionIntent.objects.select_related("user", "wallet")
+
+
+def list_my_intents(*, actor):
+    """A customer's own requests, newest first."""
+    require_customer(actor)
+    return TransactionIntent.objects.filter(user=actor).select_related("wallet")

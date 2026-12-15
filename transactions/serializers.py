@@ -142,3 +142,30 @@ class IntentTransitionSerializer(serializers.Serializer):
         choices=IntentState.choices, help_text="The new state")
     reason = serializers.CharField(
         required=False, allow_blank=True, max_length=500)
+
+
+class TransferQuoteProblemSerializer(serializers.Serializer):
+    code = serializers.CharField(
+        help_text="For example INSUFFICIENT_FUNDS, DAILY_LIMIT_EXCEEDED")
+    message = serializers.CharField()
+
+
+class TransferQuoteSerializer(serializers.Serializer):
+    amount = MoneyField(source="amount_minor")
+    amount_minor = serializers.IntegerField()
+    fee = MoneyField(source="fee_minor",
+                     help_text="Fee charged to the sender (EGP)")
+    fee_minor = serializers.IntegerField()
+    total = MoneyField(source="total_minor",
+                       help_text="amount + fee: what the sender pays (EGP)")
+    total_minor = serializers.IntegerField()
+    balance = MoneyField(source="balance_minor",
+                         help_text="The sender's balance right now (EGP)")
+    balance_minor = serializers.IntegerField()
+    balance_after = MoneyField(source="balance_after_minor", allow_null=True,
+                               help_text="Balance after the transfer; null when it would not be allowed")
+    balance_after_minor = serializers.IntegerField(allow_null=True)
+    can_transfer = serializers.BooleanField(
+        help_text="False when a limit or the balance would stop it")
+    problem = TransferQuoteProblemSerializer(
+        allow_null=True, help_text="Why it is not allowed, or null")

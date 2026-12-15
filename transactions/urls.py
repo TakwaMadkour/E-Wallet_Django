@@ -10,6 +10,8 @@ urlpatterns = [
          views.WithdrawView.as_view(), name="wallet-withdraw"),
     path("wallets/<int:wallet_id>/transfer/",
          views.TransferView.as_view(), name="wallet-transfer"),
+    path("wallets/<int:wallet_id>/transfer/quote/",
+         views.TransferQuoteView.as_view(), name="wallet-transfer-quote"),
     path("wallets/<int:wallet_id>/statement/",
          views.StatementView.as_view(), name="wallet-statement"),
     path("wallets/<int:wallet_id>/statement/csv/",
@@ -26,6 +28,7 @@ urlpatterns = [
     # intents
     path("intents/", views.IntentListCreateView.as_view(),
          name="intent-list-create"),
+    path("intents/mine/", views.MyIntentListView.as_view(), name="intent-mine"),
     path("intents/<int:intent_id>/transition/",
          views.IntentTransitionView.as_view(), name="intent-transition"),
 ]

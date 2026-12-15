@@ -18,7 +18,7 @@ from .models import LedgerEntry, Transaction, TransactionIntent
 from .serializers import (
     AmountSerializer, IntentCreateSerializer, IntentSerializer, IntentTransitionSerializer,
     LedgerEntrySerializer, PostingResultSerializer, ReversalSerializer, StatementQuerySerializer,
-    StatementSerializer, TransactionSerializer, TransferSerializer,
+    StatementSerializer, TransactionSerializer, TransferQuoteSerializer, TransferSerializer,
 )
 
 POSTING_RESPONSES = {
@@ -252,3 +252,40 @@ class IntentTransitionView(APIView):
                 "state"],
             reason=serializer.validated_data.get("reason"))
         return Response(IntentSerializer(intent).data)
+
+
+class TransferQuoteView(APIView):
+    permission_classes = [IsAuthenticated, IsCustomerRole]
+
+    @extend_schema(
+        tags=["Money"], summary="Preview a transfer: fee, total and balance afterwards",
+        description=("For the confirmation screen. Nothing is saved and no Idempotency-Key is needed. "
+                     "If a limit or the balance would stop the transfer, the answer is still 200 with "
+                     "can_transfer = false and the reason in `problem`."),
+        request=TransferSerializer, responses={
+            200: TransferQuoteSerializer, **errors(400, 401, 403, 404)},
+    )
+    def post(self, request, wallet_id):
+        serializer = TransferSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        quote = services.quote_transfer(
+            actor=request.user, sender_wallet_id=wallet_id, receiver_wallet_id=data[
+                "to_wallet_id"],
+            amount=str(data["amount"]))
+        return Response(TransferQuoteSerializer(quote).data)
+
+
+class MyIntentListView(ListAPIView):
+    permission_classes = [IsAuthenticated, IsCustomerRole]
+    serializer_class = IntentSerializer
+
+    @extend_schema(tags=["Intents"], summary="My intents, newest first (customer)",
+                   responses={200: IntentSerializer(many=True), **errors(401, 403)})
+    def get(self, request, *args, **kwargs):
+        return super().get(request, *args, **kwargs)
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return TransactionIntent.objects.none()
+        return intents.list_my_intents(actor=self.request.user)
