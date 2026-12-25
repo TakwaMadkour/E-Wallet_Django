@@ -1,0 +1,20 @@
+.reveal-form {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.reveal-form input,
+.reveal-form button {
+  height: 38px;
+  border-radius: 8px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 0.85rem;
+}
+.reveal-form input { flex: 1; min-width: 160px; border: 0; }
+.reveal-form button { border: 0; background: #16a57a; color: #fff; font-weight: 600; cursor: pointer; }
+.reveal-form button.cancel { background: rgba(255, 255, 255, 0.14); }
+.reveal-form p { width: 100%; margin: 0; color: #ffc2c2; font-size: 0.82rem; }
