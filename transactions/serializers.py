@@ -42,6 +42,26 @@ class TransactionSerializer(serializers.ModelSerializer):
         return workflow.state if workflow else None
 
 
+class AdminTransactionSerializer(TransactionSerializer):
+    """Admin list: also says which wallets the money left and entered."""
+
+    from_wallet_id = serializers.SerializerMethodField()
+    to_wallet_id = serializers.SerializerMethodField()
+
+    class Meta(TransactionSerializer.Meta):
+        fields = TransactionSerializer.Meta.fields + [
+            "from_wallet_id", "to_wallet_id"]
+        read_only_fields = fields
+
+    @extend_schema_field(OpenApiTypes.INT)
+    def get_from_wallet_id(self, tx):
+        return next((e.wallet_id for e in tx.ledger_entries.all() if e.amount_minor < 0), None)
+
+    @extend_schema_field(OpenApiTypes.INT)
+    def get_to_wallet_id(self, tx):
+        return next((e.wallet_id for e in tx.ledger_entries.all() if e.amount_minor > 0), None)
+
+
 class PostingResultSerializer(serializers.Serializer):
     transaction = TransactionSerializer()
     replayed = serializers.BooleanField(

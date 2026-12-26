@@ -8,7 +8,7 @@ from core.exceptions import BusinessRuleViolation, InvalidInput
 from core.money import MAX_MINOR
 from transactions.models import LedgerEntry, Transaction, TransactionType
 
-from .models import DEFAULT_POLICY_VALUES, PolicyKey, TransactionPolicy
+from .models import DEFAULT_POLICY_VALUES, CustomPolicy, PolicyKey, TransactionPolicy
 
 
 def get_policy(key) -> int:
@@ -48,6 +48,7 @@ def validate_transaction(*, kind, amount_minor, wallet) -> None:
             "Amount exceeds the maximum single-transaction limit.",
             code="TRANSACTION_LIMIT_EXCEEDED",
         )
+    _check_custom_policies(kind, amount_minor, wallet)
     if kind in (TransactionType.TRANSFER, TransactionType.WITHDRAWAL):
         limit_key = (
             PolicyKey.DAILY_TRANSFER if kind == TransactionType.TRANSFER
@@ -57,6 +58,77 @@ def validate_transaction(*, kind, amount_minor, wallet) -> None:
             raise BusinessRuleViolation(
                 "Daily transaction limit would be exceeded.", code="DAILY_LIMIT_EXCEEDED"
             )
+
+
+def _check_custom_policies(kind, amount_minor, wallet) -> None:
+    """Apply every active admin-created rule for this kind of operation."""
+    Rule = CustomPolicy.Rule
+    for policy in CustomPolicy.objects.filter(operation=kind, is_active=True):
+        today = timezone.localdate()
+        # This wallet's earlier operations of this kind (reversed ones don't count).
+        side = "amount_minor__gt" if kind == TransactionType.DEPOSIT else "amount_minor__lt"
+        moved = LedgerEntry.objects.filter(
+            transaction=OuterRef("pk"), wallet=wallet, **{side: 0})
+        past = Transaction.objects.filter(
+            Exists(moved), transaction_type=kind, reversed_by__isnull=True)
+
+        if policy.rule == Rule.MIN_AMOUNT:
+            broken = amount_minor < policy.value
+        elif policy.rule == Rule.MAX_AMOUNT:
+            broken = amount_minor > policy.value
+        elif policy.rule == Rule.DAILY_COUNT:
+            broken = past.filter(
+                created_at__date=today).count() >= policy.value
+        else:
+            if policy.rule == Rule.DAILY_TOTAL:
+                past = past.filter(created_at__date=today)
+            else:
+                past = past.filter(created_at__year=today.year,
+                                   created_at__month=today.month)
+            spent = past.aggregate(total=Sum("amount_minor"))["total"] or 0
+            broken = spent + amount_minor > policy.value
+
+        if broken:
+            raise BusinessRuleViolation(
+                f"Not allowed by the policy: {policy.name}.",
+                code="CUSTOM_POLICY_VIOLATION",
+            )
+
+
+def list_custom_policies(*, actor):
+    require_admin(actor)
+    return CustomPolicy.objects.all()
+
+
+@transaction.atomic
+def create_custom_policy(*, actor, reason, **fields) -> CustomPolicy:
+    require_admin(actor)
+    policy = CustomPolicy.objects.create(**fields)
+    audit_services.record(
+        actor=actor, action="CUSTOM_POLICY_CREATED", entity_type="custom_policy",
+        entity_id=policy.pk, old_value=None,
+        new_value=f"{policy.name}: {policy.operation} {policy.rule} {policy.value}",
+        reason=reason,
+    )
+    return policy
+
+
+@transaction.atomic
+def update_custom_policy(*, actor, policy_id, reason, **changes) -> CustomPolicy:
+    require_admin(actor)
+    policy = CustomPolicy.objects.select_for_update().filter(pk=policy_id).first()
+    if policy is None:
+        raise InvalidInput("Unknown policy.", code="INVALID_POLICY")
+    old = f"value={policy.value}, active={policy.is_active}"
+    for field, value in changes.items():
+        setattr(policy, field, value)
+    policy.save()
+    audit_services.record(
+        actor=actor, action="CUSTOM_POLICY_UPDATED", entity_type="custom_policy",
+        entity_id=policy.pk, old_value=old,
+        new_value=f"value={policy.value}, active={policy.is_active}", reason=reason,
+    )
+    return policy
 
 
 def calculate_transfer_fee(amount_minor) -> int:

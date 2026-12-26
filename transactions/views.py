@@ -16,7 +16,7 @@ from core.api import (
 from . import intents, services, statements
 from .models import LedgerEntry, Transaction, TransactionIntent
 from .serializers import (
-    AmountSerializer, IntentCreateSerializer, IntentSerializer, IntentTransitionSerializer,
+    AdminTransactionSerializer, AmountSerializer, IntentCreateSerializer, IntentSerializer, IntentTransitionSerializer,
     LedgerEntrySerializer, PostingResultSerializer, ReversalSerializer, StatementQuerySerializer,
     StatementSerializer, TransactionSerializer, TransferQuoteSerializer, TransferSerializer,
 )
@@ -139,17 +139,18 @@ class StatementCsvView(APIView):
 # admin: transactions
 class TransactionListView(ListAPIView):
     permission_classes = [IsAuthenticated, IsAdminRole]
-    serializer_class = TransactionSerializer
+    serializer_class = AdminTransactionSerializer
 
     @extend_schema(tags=["Admin - Transactions"], summary="List all transactions",
-                   responses={200: TransactionSerializer(many=True), **errors(401, 403)})
+                   responses={200: AdminTransactionSerializer(many=True), **errors(401, 403)})
     def get(self, request, *args, **kwargs):
         return super().get(request, *args, **kwargs)
 
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
             return Transaction.objects.none()
-        return services.list_transactions(actor=self.request.user)
+        return services.list_transactions(
+            actor=self.request.user).prefetch_related("ledger_entries")
 
 
 class LedgerEntryListView(ListAPIView):

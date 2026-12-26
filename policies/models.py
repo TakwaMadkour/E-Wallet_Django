@@ -34,3 +34,30 @@ class TransactionPolicy(models.Model):
 
     def __str__(self):
         return f"{self.key} = {self.value}"
+
+
+class CustomPolicy(models.Model):
+    """A limit created by an admin."""
+
+    class Operation(models.TextChoices):
+        DEPOSIT = "deposit", "Deposit"
+        WITHDRAWAL = "withdrawal", "Withdrawal"
+        TRANSFER = "transfer", "Transfer"
+
+    class Rule(models.TextChoices):
+        MIN_AMOUNT = "min_amount", "Minimum amount"
+        MAX_AMOUNT = "max_amount", "Maximum amount"
+        DAILY_TOTAL = "daily_total", "Daily total"
+        MONTHLY_TOTAL = "monthly_total", "Monthly total"
+        DAILY_COUNT = "daily_count", "Operations per day"
+
+    name = models.CharField(max_length=80)
+    operation = models.CharField(max_length=20, choices=Operation.choices)
+    rule = models.CharField(max_length=20, choices=Rule.choices)
+    # Piastres, except for DAILY_COUNT where it is a number of operations.
+    value = models.PositiveBigIntegerField()
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-id"]

@@ -1,6 +1,14 @@
 import { Routes, Route, Navigate } from 'react-router-dom'
 import ProtectedRoute from './components/ProtectedRoute'
 import CustomerLayout from './components/CustomerLayout'
+import AdminLayout from './components/AdminLayout'
+import AdminDashboard from './pages/admin/AdminDashboard'
+import Customers from './pages/admin/Customers'
+import Transactions from './pages/admin/Transactions'
+import Ledger from './pages/admin/Ledger'
+import Policies from './pages/admin/Policies'
+import Accounting from './pages/admin/Accounting'
+import AuditLogs from './pages/admin/AuditLogs'
 import Login from './pages/Login'
 import Register from './pages/Register'
 import Home from './pages/Home'
@@ -30,6 +38,17 @@ export default function App() {
         <Route path="/notifications" element={<Notifications />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/profile/password" element={<ChangePassword />} />
+      </Route>
+
+      <Route path="/admin" element={<ProtectedRoute role="admin"><AdminLayout /></ProtectedRoute>}>
+        <Route index element={<AdminDashboard />} />
+        <Route path="customers" element={<Customers />} />
+        <Route path="transactions" element={<Transactions />} />
+        <Route path="ledger" element={<Ledger />} />
+        <Route path="policies" element={<Policies />} />
+        <Route path="accounting" element={<Accounting />} />
+        <Route path="audit" element={<AuditLogs />} />
+        <Route path="*" element={<Navigate to="/admin" replace />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />

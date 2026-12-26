@@ -1,4 +1,4 @@
-from django.db.models import BigIntegerField, OuterRef, Subquery, Sum, Value
+from django.db.models import BigIntegerField, OuterRef, Q, Subquery, Sum, Value
 from django.db.models.functions import Coalesce
 
 from accounts.models import User, UserRole, UserStatus
@@ -62,17 +62,46 @@ def get_wallet_for_user(*, user) -> Wallet:
     return wallet
 
 
-def history(*, wallet_id, actor):
+def history(*, wallet_id, actor, filters=None):
     """Ledger entries of a wallet, newest first (a queryset the view will paginate)."""
     wallet = Wallet.objects.filter(pk=wallet_id).first()
     if wallet is None:
         raise NotFound("Wallet does not exist.", code="WALLET_NOT_FOUND")
     authorize_wallet(wallet, actor, allow_admin=True)
-    return (
+    entries = (
         LedgerEntry.objects.filter(wallet=wallet)
         .select_related("transaction")
         .order_by("-id")
     )
+    return _filter_history(entries, filters or {})
+
+
+def _filter_history(entries, filters):
+    search = filters.get("search")
+    if search:
+        match = Q(transaction__description__icontains=search)
+        if search.isascii() and search.isdigit() and len(search) <= 18:
+            match |= Q(transaction_id=int(search))
+        entries = entries.filter(match)
+    if "type" in filters:
+        entries = entries.filter(transaction__transaction_type=filters["type"])
+    if filters.get("direction") == "in":
+        entries = entries.filter(amount_minor__gt=0)
+    elif filters.get("direction") == "out":
+        entries = entries.filter(amount_minor__lt=0)
+    if "start_date" in filters:
+        entries = entries.filter(created_at__date__gte=filters["start_date"])
+    if "end_date" in filters:
+        entries = entries.filter(created_at__date__lte=filters["end_date"])
+    # Amounts arrive in EGP and are stored in piastres; money out is negative.
+    if "min_amount" in filters:
+        low = int(filters["min_amount"] * 100)
+        entries = entries.filter(
+            Q(amount_minor__gte=low) | Q(amount_minor__lte=-low))
+    if "max_amount" in filters:
+        high = int(filters["max_amount"] * 100)
+        entries = entries.filter(amount_minor__range=(-high, high))
+    return entries
 
 
 # receiver lookup and balances for lists
@@ -98,7 +127,8 @@ def lookup_recipient(*, actor, phone) -> dict:
         .first()
     )
     if wallet is None:
-        raise NotFound("No wallet was found for this phone number.", code="RECIPIENT_NOT_FOUND")
+        raise NotFound("No wallet was found for this phone number.",
+                       code="RECIPIENT_NOT_FOUND")
     return {"wallet_id": wallet.pk, "display_name": mask_name(wallet.user.name)}
 
 

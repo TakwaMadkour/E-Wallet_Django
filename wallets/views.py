@@ -14,7 +14,7 @@ from transactions.serializers import LedgerEntrySerializer
 
 from . import services
 from .serializers import (
-    RecipientLookupQuerySerializer, RecipientSerializer, WalletCreateSerializer, WalletSerializer,
+    HistoryQuerySerializer, RecipientLookupQuerySerializer, RecipientSerializer, WalletCreateSerializer, WalletSerializer,
 )
 
 
@@ -57,14 +57,18 @@ class WalletHistoryView(ListAPIView):
     serializer_class = LedgerEntrySerializer
 
     @extend_schema(tags=["Wallets"], summary="Wallet transaction history, newest first (owner or admin)",
-                   responses={200: LedgerEntrySerializer(many=True), **errors(401, 403, 404)})
+                   parameters=[HistoryQuerySerializer],
+                   responses={200: LedgerEntrySerializer(many=True), **errors(400, 401, 403, 404)})
     def get(self, request, *args, **kwargs):
         return super().get(request, *args, **kwargs)
 
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
             return LedgerEntry.objects.none()
-        return services.history(wallet_id=self.kwargs["wallet_id"], actor=self.request.user)
+        query = HistoryQuerySerializer(data=self.request.query_params.dict())
+        query.is_valid(raise_exception=True)
+        return services.history(wallet_id=self.kwargs["wallet_id"], actor=self.request.user,
+                                filters=query.validated_data)
 
 
 class RecipientLookupView(APIView):
@@ -78,10 +82,12 @@ class RecipientLookupView(APIView):
                      "so the sender can check who they are paying. Unknown, inactive and admin numbers all "
                      "return the same 404. Limited to 20 lookups per minute."),
         parameters=[RecipientLookupQuerySerializer],
-        responses={200: RecipientSerializer, **errors(400, 401, 403, 404, 429)},
+        responses={200: RecipientSerializer, **
+                   errors(400, 401, 403, 404, 429)},
     )
     def get(self, request):
         query = RecipientLookupQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
-        recipient = services.lookup_recipient(actor=request.user, phone=query.validated_data["phone"])
+        recipient = services.lookup_recipient(
+            actor=request.user, phone=query.validated_data["phone"])
         return Response(RecipientSerializer(recipient).data)
