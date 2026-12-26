@@ -1,3 +1,4 @@
+from wallets.services import mask_name
 from decimal import Decimal
 
 from drf_spectacular.types import OpenApiTypes
@@ -149,12 +150,19 @@ class IntentSerializer(serializers.ModelSerializer):
     counterparty_wallet_id = serializers.IntegerField(
         read_only=True, allow_null=True)
     amount = MoneyField(source="amount_minor")
+    counterparty_name = serializers.SerializerMethodField()
 
     class Meta:
         model = TransactionIntent
         fields = ["id", "idempotency_key", "user_id", "wallet_id", "counterparty_wallet_id",
-                  "operation", "amount", "amount_minor", "state", "created_at", "updated_at"]
+                  "operation", "amount", "amount_minor", "state", "created_at", "updated_at",
+                  "counterparty_name"]
         read_only_fields = fields
+
+    @extend_schema_field(OpenApiTypes.STR)
+    def get_counterparty_name(self, intent):
+        wallet = intent.counterparty_wallet
+        return mask_name(wallet.user.name) if wallet else None
 
 
 class IntentTransitionSerializer(serializers.Serializer):

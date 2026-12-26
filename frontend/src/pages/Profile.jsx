@@ -99,7 +99,7 @@ function EditForm({ onClose, onSaved }) {
         </div>
 
         <div className="password-confirm-box">
-          <p className="password-confirm-title">🔒 Confirm with your current password</p>
+          <p className="password-confirm-title"> Confirm with your current password</p>
           <p className="password-confirm-desc">Required before saving any profile changes.</p>
           <Field label="Current password" name="current_password" error={errors.current_password}>
             <PasswordInput id="current_password" name="current_password"

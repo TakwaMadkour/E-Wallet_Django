@@ -222,6 +222,11 @@ export default function Customers() {
                       <td className="date-cell">{formatDate(c.created_at)}</td>
                       <td>
                         <div className="row-actions">
+                          {c.wallet_id && (
+                            <Link to={`/admin/customers/${c.wallet_id}`} className="action-btn">
+                              Activity
+                            </Link>
+                          )}
                           {c.status === 'inactive' && (
                             <button type="button" className="action-btn" onClick={() => setViewing(c)}>
                               View Reason

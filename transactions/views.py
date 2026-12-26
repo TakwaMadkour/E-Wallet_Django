@@ -255,6 +255,28 @@ class IntentTransitionView(APIView):
         return Response(IntentSerializer(intent).data)
 
 
+class IntentExecuteView(APIView):
+    permission_classes = [IsAuthenticated, IsCustomerRole]
+
+    @extend_schema(tags=["Intents"], summary="Turn my pending request into a real transaction",
+                   request=None,
+                   responses={200: IntentSerializer, **errors(401, 403, 404, 422)})
+    def post(self, request, intent_id):
+        intent, _ = intents.execute_intent(
+            actor=request.user, intent_id=intent_id)
+        return Response(IntentSerializer(intent).data)
+
+
+class IntentCancelView(APIView):
+    permission_classes = [IsAuthenticated, IsCustomerRole]
+
+    @extend_schema(tags=["Intents"], summary="Cancel my pending request", request=None,
+                   responses={200: IntentSerializer, **errors(401, 403, 404, 422)})
+    def post(self, request, intent_id):
+        intent = intents.cancel_intent(actor=request.user, intent_id=intent_id)
+        return Response(IntentSerializer(intent).data)
+
+
 class TransferQuoteView(APIView):
     permission_classes = [IsAuthenticated, IsCustomerRole]
 

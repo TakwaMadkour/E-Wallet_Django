@@ -14,6 +14,8 @@ import Register from './pages/Register'
 import Home from './pages/Home'
 import Dashboard from './pages/Dashboard'
 import MoneyPage from './pages/MoneyPage'
+import Requests from './pages/Requests'
+import CustomerActivity from './pages/admin/CustomerActivity'
 import Transfer from './pages/Transfer'
 import History from './pages/History'
 import Statement from './pages/Statement'
@@ -33,6 +35,7 @@ export default function App() {
         <Route path="/deposit" element={<MoneyPage key="deposit" type="deposit" />} />
         <Route path="/withdraw" element={<MoneyPage key="withdraw" type="withdraw" />} />
         <Route path="/transfer" element={<Transfer />} />
+        <Route path="/requests" element={<Requests />} />
         <Route path="/transactions" element={<History />} />
         <Route path="/statement" element={<Statement />} />
         <Route path="/notifications" element={<Notifications />} />
@@ -43,6 +46,8 @@ export default function App() {
       <Route path="/admin" element={<ProtectedRoute role="admin"><AdminLayout /></ProtectedRoute>}>
         <Route index element={<AdminDashboard />} />
         <Route path="customers" element={<Customers />} />
+        <Route path="customers/:walletId" element={<CustomerActivity />} />
+        <Route path="password" element={<ChangePassword />} />
         <Route path="transactions" element={<Transactions />} />
         <Route path="ledger" element={<Ledger />} />
         <Route path="policies" element={<Policies />} />

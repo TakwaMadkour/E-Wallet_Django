@@ -29,6 +29,10 @@ urlpatterns = [
     path("intents/", views.IntentListCreateView.as_view(),
          name="intent-list-create"),
     path("intents/mine/", views.MyIntentListView.as_view(), name="intent-mine"),
+    path("intents/<int:intent_id>/execute/",
+         views.IntentExecuteView.as_view(), name="intent-execute"),
+    path("intents/<int:intent_id>/cancel/",
+         views.IntentCancelView.as_view(), name="intent-cancel"),
     path("intents/<int:intent_id>/transition/",
          views.IntentTransitionView.as_view(), name="intent-transition"),
 ]

@@ -9,6 +9,7 @@ from notifications import services as notification_services
 from notifications.models import NotificationType
 from wallets.models import Wallet
 
+from . import services
 from .models import IntentOperation, IntentState, TransactionIntent, TransactionIntentEvent
 
 # Allowed moves of the state machine. completed / failed / cancelled are final.
@@ -102,6 +103,9 @@ def transition_intent(*, actor, intent_id, new_state, reason=None) -> Transactio
         if IntentState(new_state) not in TRANSITIONS[IntentState(old_state)]:
             raise BusinessRuleViolation(f"Cannot transition from {old_state} to {new_state}.",
                                         code="INVALID_STATE_TRANSITION")
+        if new_state == IntentState.COMPLETED:
+            raise Forbidden("Only the customer can turn a request into a real transaction.",
+                            code="CUSTOMER_ONLY")
         intent.state = new_state
         intent.save(update_fields=["state", "updated_at"])
         TransactionIntentEvent.objects.create(
@@ -113,6 +117,62 @@ def transition_intent(*, actor, intent_id, new_state, reason=None) -> Transactio
             user_id=intent.user_id, notification_type=NotificationType.INTENT_STATE_CHANGED,
             title="Transaction request updated",
             message=f"Your request changed from {old_state} to {new_state}.")
+    return intent
+
+
+def _lock_own_pending_intent(actor, intent_id) -> TransactionIntent:
+    require_customer(actor)
+    intent = TransactionIntent.objects.select_for_update().filter(
+        pk=intent_id, user=actor).first()
+    if intent is None:
+        raise NotFound("Transaction intent not found.",
+                       code="INTENT_NOT_FOUND")
+    if intent.state != IntentState.PENDING:
+        raise BusinessRuleViolation(f"This request is already {intent.state}.",
+                                    code="INVALID_STATE_TRANSITION")
+    return intent
+
+
+def _finish(intent, actor, new_state, reason):
+    old_state = intent.state
+    intent.state = new_state
+    intent.save(update_fields=["state", "updated_at"])
+    TransactionIntentEvent.objects.create(
+        intent=intent, old_state=old_state, new_state=new_state, actor=actor, reason=reason)
+    audit_services.record(actor=actor, action="INTENT_STATE_CHANGED",
+                          entity_type="transaction_intent", entity_id=intent.pk,
+                          old_value=old_state, new_value=new_state, reason=reason)
+
+
+def execute_intent(*, actor, intent_id):
+    """
+    The customer turns their pending request into a real transaction. All limits,
+    fees and balance checks apply now. If they fail, the request stays pending.
+    """
+    with transaction.atomic():
+        intent = _lock_own_pending_intent(actor, intent_id)
+        amount = f"{intent.amount_minor // 100}.{intent.amount_minor % 100:02d}"
+        key = f"intent-{intent.pk}-{intent.idempotency_key}"[:100]
+        if intent.operation == IntentOperation.TRANSFER:
+            result = services.transfer(
+                actor=actor, sender_wallet_id=intent.wallet_id,
+                receiver_wallet_id=intent.counterparty_wallet_id,
+                amount=amount, idempotency_key=key)
+        else:
+            post = (services.deposit if intent.operation == IntentOperation.DEPOSIT
+                    else services.withdraw)
+            result = post(actor=actor, wallet_id=intent.wallet_id,
+                          amount=amount, idempotency_key=key)
+        _finish(intent, actor, IntentState.COMPLETED,
+                "Executed by the customer")
+    return intent, result
+
+
+def cancel_intent(*, actor, intent_id) -> TransactionIntent:
+    with transaction.atomic():
+        intent = _lock_own_pending_intent(actor, intent_id)
+        _finish(intent, actor, IntentState.CANCELLED,
+                "Cancelled by the customer")
     return intent
 
 

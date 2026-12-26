@@ -12,7 +12,9 @@ const FIELDS = [
 ]
 
 export default function ChangePassword() {
-  const { logout } = useAuth()
+  const { user, logout } = useAuth()
+  const isAdmin = user.role === 'admin'
+  const back = isAdmin ? '/admin' : '/profile'
   const navigate = useNavigate()
   const [form, setForm] = useState({ current_password: '', new_password: '', confirm_password: '' })
   const [errors, setErrors] = useState({})
@@ -106,7 +108,7 @@ export default function ChangePassword() {
                 ))}
 
                 <div className="actions">
-                  <button type="button" className="btn btn-secondary" onClick={() => navigate('/profile')}>
+                  <button type="button" className="btn btn-secondary" onClick={() => navigate(back)}>
                     Cancel
                   </button>
                   <button type="submit" className="btn btn-primary" disabled={busy}>
@@ -114,7 +116,7 @@ export default function ChangePassword() {
                   </button>
                 </div>
               </form>
-              <Link to="/dashboard" className="panel-link">← Back to dashboard</Link>
+              <Link to={isAdmin ? '/admin' : '/dashboard'} className="panel-link">← Back to dashboard</Link>
             </>
           )}
         </section>

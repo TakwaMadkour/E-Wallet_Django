@@ -10,6 +10,7 @@ const ACTIONS = [
   { to: '/deposit', label: 'Deposit', icon: '↓' },
   { to: '/withdraw', label: 'Withdraw', icon: '↑' },
   { to: '/transfer', label: 'Transfer', icon: '⇄' },
+  { to: '/requests', label: 'Requests', icon: '⏱' },
   { to: '/statement', label: 'View Statement', icon: '≡' },
 ]
 

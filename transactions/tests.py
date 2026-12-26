@@ -359,13 +359,16 @@ class IntentServiceTests(TestCase):
         self.assertEqual(ctx.exception.code, "INVALID_STATE_TRANSITION")
         intents.transition_intent(
             actor=self.admin, intent_id=intent.pk, new_state="processing", reason="picked up")
+        with self.assertRaises(Forbidden):  # only the customer can complete it
+            intents.transition_intent(
+                actor=self.admin, intent_id=intent.pk, new_state="completed")
         done = intents.transition_intent(
-            actor=self.admin, intent_id=intent.pk, new_state="completed")
-        self.assertEqual(done.state, IntentState.COMPLETED)
+            actor=self.admin, intent_id=intent.pk, new_state="failed")
+        self.assertEqual(done.state, IntentState.FAILED)
         self.assertEqual(intent.events.count(), 3)
         with self.assertRaises(BusinessRuleViolation):  # completed is final
             intents.transition_intent(
-                actor=self.admin, intent_id=intent.pk, new_state="failed")
+                actor=self.admin, intent_id=intent.pk, new_state="processing")
         self.assertTrue(Notification.objects.filter(
             user=self.ali, notification_type="INTENT_STATE_CHANGED").exists())
 
