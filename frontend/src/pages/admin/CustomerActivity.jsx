@@ -1,10 +1,9 @@
+import { downloadFile } from '../../api/download'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../../api/client'
-import { formatDate, formatMoney } from '../../utils'
+import { formatDate, formatMoney, errorMessage } from '../../utils'
 import './Records.css'
-
-const messageOf = (err) => (err.status ? err.message : 'Cannot reach the server.')
 
 function Table({ entries, withBalance }) {
   if (entries.length === 0) return <p style={{ padding: 16 }}>No transactions.</p>
@@ -57,7 +56,7 @@ export default function CustomerActivity() {
         setResult({ tab, data })
         setError('')
       })
-      .catch((err) => !cancelled && setError(messageOf(err)))
+      .catch((err) => !cancelled && setError(errorMessage(err)))
     return () => { cancelled = true }
   }, [base, tab, page, applied])
 
@@ -74,14 +73,9 @@ export default function CustomerActivity() {
 
   async function download() {
     try {
-      const blob = await api(`${base}/statement/csv/?${applied}`, { file: true })
-      const link = document.createElement('a')
-      link.href = URL.createObjectURL(blob)
-      link.download = `statement_wallet_${walletId}.csv`
-      link.click()
-      URL.revokeObjectURL(link.href)
+      await downloadFile(`${base}/statement/csv/?${applied}`, `statement_wallet_${walletId}.csv`)
     } catch (err) {
-      setError(messageOf(err))
+      setError(errorMessage(err))
     }
   }
 

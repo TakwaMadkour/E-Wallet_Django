@@ -76,6 +76,39 @@ class PostingResultSerializer(serializers.Serializer):
     fee_minor = serializers.IntegerField()
 
 
+def mask_counterparty(name):
+    """"Ahmed Mohamed Ali" -> "Ahmed M******"."""
+    parts = name.split()
+    if len(parts) < 2:
+        return "".join(parts)
+    return f"{parts[0]} {parts[1][0]}{'*' * (len(parts[1]) - 1)}"
+
+
+def _value(row, field):
+    return row[field] if isinstance(row, dict) else getattr(row, field)
+
+
+class CounterpartyListSerializer(serializers.ListSerializer):
+    """Adds the other person's masked name to transfers, using one query."""
+
+    def to_representation(self, data):
+        rows = list(data)
+        entries = LedgerEntry.objects.filter(
+            transaction_id__in=[_value(row, "transaction_id") for row in rows]
+        ).select_related("wallet__user")
+        # A transfer has two wallet entries: one negative and one positive.
+        names = {(e.transaction_id, e.amount_minor > 0)
+                  : e.wallet.user.name for e in entries}
+
+        result = super().to_representation(rows)
+        for row, item in zip(rows, result):
+            other = names.get(
+                (_value(row, "transaction_id"), not _value(row, "amount_minor") > 0))
+            item["counterparty_name"] = mask_counterparty(
+                other) if other else None
+        return result
+
+
 class LedgerEntrySerializer(serializers.ModelSerializer):
     wallet_id = serializers.IntegerField(read_only=True)
     transaction_id = serializers.IntegerField(read_only=True)
@@ -91,6 +124,7 @@ class LedgerEntrySerializer(serializers.ModelSerializer):
         fields = ["id", "wallet_id", "transaction_id", "transaction_type", "description",
                   "amount", "amount_minor", "created_at"]
         read_only_fields = fields
+        list_serializer_class = CounterpartyListSerializer
 
 
 # statements
@@ -115,6 +149,9 @@ class StatementEntrySerializer(serializers.Serializer):
     transaction_amount_minor = serializers.IntegerField()
     reversal_of_transaction_id = serializers.IntegerField(allow_null=True)
     created_at = serializers.DateTimeField()
+
+    class Meta:
+        list_serializer_class = CounterpartyListSerializer
 
 
 class StatementTotalsSerializer(serializers.Serializer):

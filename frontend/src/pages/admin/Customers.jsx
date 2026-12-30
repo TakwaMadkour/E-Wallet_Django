@@ -1,11 +1,10 @@
+import Pagination from '../../components/Pagination'
+import { usePaginated } from '../../hooks/usePaginated'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../../api/client'
-import { formatDate, formatMoney } from '../../utils'
+import { formatDate, formatMoney, errorMessage } from '../../utils'
 import './Customers.css'
-
-const PAGE_SIZE = 20
-const messageOf = (err) => (err.status ? err.message : 'Cannot reach the server.')
 
 function StatusModal({ customer, onClose, onDone }) {
   const next = customer.status === 'active' ? 'inactive' : 'active'
@@ -24,7 +23,7 @@ function StatusModal({ customer, onClose, onDone }) {
       })
       onDone(`${customer.name}: account is now ${next}.`)
     } catch (err) {
-      setError(messageOf(err))
+      setError(errorMessage(err))
       setBusy(false)
     }
   }
@@ -83,7 +82,7 @@ function ReasonModal({ customer, onClose }) {
   useEffect(() => {
     findDeactivation(customer.id)
       .then(setLog)
-      .catch((err) => setError(messageOf(err)))
+      .catch((err) => setError(errorMessage(err)))
   }, [customer.id])
 
   return (
@@ -116,38 +115,25 @@ function ReasonModal({ customer, onClose }) {
 
 export default function Customers() {
   const [input, setInput] = useState('')
-  const [query, setQuery] = useState({ search: '', page: 1 })
-  const [data, setData] = useState(null)
-  const [error, setError] = useState('')
+  const [term, setTerm] = useState('') // the applied search
+  const path = `/customers/?${new URLSearchParams(term ? { search: term } : {})}`
+  const { data, error, page, setPage, reload } = usePaginated(path)
   const [success, setSuccess] = useState('')
   const [selected, setSelected] = useState(null)
   const [viewing, setViewing] = useState(null) // customer whose reason is shown
 
-  // A new query object (even with the same values) reloads the list.
-  useEffect(() => {
-    let cancelled = false
-    const params = new URLSearchParams({ page: query.page, page_size: PAGE_SIZE })
-    if (query.search) params.set('search', query.search)
-    api(`/customers/?${params}`)
-      .then((result) => {
-        if (cancelled) return
-        setData(result)
-        setError('')
-      })
-      .catch((err) => !cancelled && setError(messageOf(err)))
-    return () => { cancelled = true }
-  }, [query])
-
   function search(e) {
     e.preventDefault()
     setSuccess('')
-    setQuery({ search: input.trim(), page: 1 })
+    setTerm(input.trim())
+    setPage(1)
+    reload()
   }
 
   function done(message) {
     setSelected(null)
     setSuccess(message)
-    setQuery({ ...query })
+    reload()
   }
 
   return (
@@ -169,7 +155,7 @@ export default function Customers() {
           <div className="search-actions">
             <button type="submit" className="btn btn-primary">Search</button>
             <button type="button" className="btn btn-secondary"
-              onClick={() => { setInput(''); setQuery({ search: '', page: 1 }) }}>
+              onClick={() => { setInput(''); setTerm('') }}>
               Clear Search
             </button>
           </div>
@@ -197,7 +183,6 @@ export default function Customers() {
                     <th>Customer</th>
                     <th>Contact</th>
                     <th>Status</th>
-                    <th>Wallet ID</th>
                     <th className="align-right">Wallet balance</th>
                     <th>Registered</th>
                     <th className="align-right">Actions</th>
@@ -208,14 +193,12 @@ export default function Customers() {
                     <tr key={c.id}>
                       <td>
                         <div className="cust-name">{c.name}</div>
-                        <div className="cust-sub mono">{c.id}</div>
                       </td>
                       <td>
                         <div className="cust-sub">{c.email}</div>
                         <div className="cust-sub">{c.phone}</div>
                       </td>
                       <td><span className={`status-badge ${c.status}`}>{c.status}</span></td>
-                      <td className="mono">{c.wallet_id ?? '—'}</td>
                       <td className="align-right">
                         {c.balance == null ? '—' : `${formatMoney(c.balance)} EGP`}
                       </td>
@@ -246,17 +229,7 @@ export default function Customers() {
             </div>
           )}
 
-          {data && (
-            <div className="pagination">
-              <div className="pagination-info">Page {query.page}</div>
-              <div className="pagination-buttons">
-                <button type="button" className="btn-page" disabled={!data.previous}
-                  onClick={() => setQuery({ ...query, page: query.page - 1 })}>Previous Page</button>
-                <button type="button" className="btn-page" disabled={!data.next}
-                  onClick={() => setQuery({ ...query, page: query.page + 1 })}>Next Page</button>
-              </div>
-            </div>
-          )}
+          {data && <Pagination admin data={data} page={page} onChange={setPage} />}
         </section>
       </main>
 

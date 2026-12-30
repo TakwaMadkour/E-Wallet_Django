@@ -4,6 +4,7 @@ import { api } from '../api/client'
 import PasswordInput from '../components/PasswordInput'
 import { useAuth } from '../context/AuthContext'
 import './ChangePassword.css'
+import { errorMessage } from '../utils'
 
 const FIELDS = [
   ['current_password', 'Current password', 'Enter your current password', 'current-password'],
@@ -52,7 +53,7 @@ export default function ChangePassword() {
     } catch (err) {
       if (err.code === 'INVALID_CREDENTIALS') setErrors({ current_password: err.message })
       else if (err.code === 'INVALID_PASSWORD') setErrors({ new_password: err.message })
-      else setAlert(err.status ? err.message : 'Cannot reach the server.')
+      else setAlert(errorMessage(err))
     } finally {
       setBusy(false)
     }

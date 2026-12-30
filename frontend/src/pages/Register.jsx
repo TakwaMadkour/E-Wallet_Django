@@ -3,6 +3,7 @@ import { Link, Navigate } from 'react-router-dom'
 import { api } from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import './Register.css'
+import { errorMessage } from '../utils'
 
 const EMPTY = { name: '', email: '', phone: '', password: '' }
 
@@ -69,7 +70,7 @@ export default function Register() {
       } else if (CODE_TO_FIELD[err.code]) {
         setErrors({ [CODE_TO_FIELD[err.code]]: err.message })
       } else {
-        setAlert(err.status ? err.message : 'Cannot reach the server.')
+        setAlert(errorMessage(err))
       }
     } finally {
       setSubmitting(false)

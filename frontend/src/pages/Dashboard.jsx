@@ -4,7 +4,7 @@ import { api } from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import BalanceCard from '../components/BalanceCard'
 import TransactionTable from '../components/TransactionTable'
-import { initials } from '../utils'
+import { initials, errorMessage } from '../utils'
 
 const ACTIONS = [
   { to: '/deposit', label: 'Deposit', icon: '↓' },
@@ -25,7 +25,7 @@ export default function Dashboard() {
         setData({ entries: history.results })
         setError('')
       })
-      .catch((err) => setError(err.status ? err.message : 'Cannot reach the server.'))
+      .catch((err) => setError(errorMessage(err)))
   }, [user.wallet_id])
 
   useEffect(load, [load])

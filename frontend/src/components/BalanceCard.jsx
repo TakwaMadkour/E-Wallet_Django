@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import { checkPassword } from '../api/checkPassword'
-import { formatMoney } from '../utils'
+import { formatMoney, errorMessage } from '../utils'
 import './BalanceCard.css'
 
 const HIDE_AFTER_MS = 30_000
@@ -40,7 +40,7 @@ export default function BalanceCard() {
       close()
     } catch (err) {
       if (err.code === 'INVALID_CREDENTIALS') setError('Incorrect password.')
-      else setError(err.status ? err.message : 'Cannot reach the server.')
+      else setError(errorMessage(err))
     } finally {
       setChecking(false)
     }
@@ -76,12 +76,6 @@ export default function BalanceCard() {
         </div>
       )}
 
-      <div className="balance-meta">
-        <div className="balance-meta-item">
-          <span>Wallet ID</span>
-          <strong>{user.wallet_id}</strong>
-        </div>
-      </div>
     </article>
   )
 }

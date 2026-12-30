@@ -1,11 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../../api/client'
-import { formatMoney } from '../../utils'
-
-const messageOf = (err) => {
-  if (err.code === 'VALIDATION_ERROR') return Object.values(err.data).flat().join(' ')
-  return err.status ? err.message : 'Cannot reach the server.'
-}
+import { formatMoney, errorMessage } from '../../utils'
 
 const OPERATIONS = { deposit: 'Deposit', withdrawal: 'Withdrawal', transfer: 'Transfer' }
 const RULES = {
@@ -64,7 +59,7 @@ function PolicyModal({ policy, onClose, onSaved }) {
       })
       onSaved()
     } catch (err) {
-      setError(messageOf(err))
+      setError(errorMessage(err))
       setBusy(false)
     }
   }
@@ -134,7 +129,7 @@ export default function CustomPolicies() {
         setPolicies(list)
         setError('')
       })
-      .catch((err) => setError(messageOf(err)))
+      .catch((err) => setError(errorMessage(err)))
   }, [])
 
   useEffect(load, [load])
@@ -149,7 +144,7 @@ export default function CustomPolicies() {
       })
       load()
     } catch (err) {
-      setError(messageOf(err))
+      setError(errorMessage(err))
     }
   }
 

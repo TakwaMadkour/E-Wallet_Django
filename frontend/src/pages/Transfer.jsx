@@ -2,12 +2,10 @@ import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import { useAuth } from '../context/AuthContext'
-import { formatDate, formatMoney } from '../utils'
+import { formatDate, formatMoney, errorMessage } from '../utils'
 import './MoneyPage.css'
 
 const errorStyle = { color: '#c62828' }
-const messageOf = (err) => (err.status ? err.message : 'Cannot reach the server.')
-
 export default function Transfer() {
   const { user } = useAuth()
   const [step, setStep] = useState('receiver') // receiver -> amount -> confirm -> done
@@ -30,7 +28,7 @@ export default function Transfer() {
     try {
       await action()
     } catch (err) {
-      setError(messageOf(err))
+      setError(errorMessage(err))
     } finally {
       setBusy(false)
     }
@@ -197,7 +195,6 @@ export default function Transfer() {
                 <div className="receipt-row"><dt>To</dt><dd>{receiver.display_name}</dd></div>
                 <div className="receipt-row"><dt>Amount</dt><dd>{formatMoney(result.transaction.amount)} EGP</dd></div>
                 <div className="receipt-row"><dt>Fee</dt><dd>{formatMoney(result.fee ?? quote.fee)} EGP</dd></div>
-                <div className="receipt-row"><dt>Transaction ID</dt><dd>{result.transaction.id}</dd></div>
                 <div className="receipt-row"><dt>Date</dt><dd>{formatDate(result.transaction.created_at)}</dd></div>
               </dl>
               <div className="success-actions">

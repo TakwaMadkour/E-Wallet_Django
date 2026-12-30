@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../../api/client'
-import { formatMoney } from '../../utils'
+import { formatMoney, errorMessage } from '../../utils'
 import CustomPolicies from './CustomPolicies'
 import './Records.css'
 import './Customers.css' // for the edit window
-
-const messageOf = (err) => (err.status ? err.message : 'Cannot reach the server.')
 
 // Django stores piastres and basis points; admins see EGP and percent (both are value / 100).
 const isPercent = (key) => key === 'transfer_fee_bps'
@@ -32,7 +30,7 @@ function EditModal({ policy, onClose, onSaved }) {
       })
       onSaved(`${label(policy)} was updated.`)
     } catch (err) {
-      setError(messageOf(err))
+      setError(errorMessage(err))
       setBusy(false)
     }
   }
@@ -85,7 +83,7 @@ export default function Policies() {
   const load = useCallback(() => {
     api('/policies/')
       .then(setPolicies)
-      .catch((err) => setError(messageOf(err)))
+      .catch((err) => setError(errorMessage(err)))
   }, [])
 
   useEffect(load, [load])

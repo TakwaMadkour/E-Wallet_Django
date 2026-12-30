@@ -1,9 +1,10 @@
+import { downloadFile } from '../api/download'
 import { Link } from 'react-router-dom'
 import { useState } from 'react'
 import { api } from '../api/client'
 import { checkPassword } from '../api/checkPassword'
 import { useAuth } from '../context/AuthContext'
-import { formatDate, formatMoney } from '../utils'
+import { formatDate, formatMoney, errorMessage, describe } from '../utils'
 import './Reports.css'
 
 const TOTALS = [
@@ -16,7 +17,7 @@ const TOTALS = [
 
 const messageOf = (err) => {
   if (err.code === 'INVALID_CREDENTIALS') return 'Incorrect password.'
-  return err.status ? err.message : 'Cannot reach the server.'
+  return errorMessage(err)
 }
 
 export default function Statement() {
@@ -72,12 +73,7 @@ export default function Statement() {
 
   function download() {
     run(async () => {
-      const blob = await api(`${base}/csv/${query}`, { file: true })
-      const link = document.createElement('a')
-      link.href = URL.createObjectURL(blob)
-      link.download = `statement_wallet_${user.wallet_id}.csv`
-      link.click()
-      URL.revokeObjectURL(link.href)
+      await downloadFile(`${base}/csv/${query}`, `statement_wallet_${user.wallet_id}.csv`)
     })
   }
 
@@ -138,7 +134,7 @@ export default function Statement() {
                         {statement.entries.map((entry) => (
                           <tr key={entry.id}>
                             <td className="tx-date">{formatDate(entry.created_at)}</td>
-                            <td>{entry.description || entry.transaction_type}</td>
+                            <td>{describe(entry)}</td>
                             <td className="align-right">
                               <span className={`amount ${entry.amount_minor > 0 ? 'in' : 'out'}`}>
                                 {formatMoney(entry.amount)}

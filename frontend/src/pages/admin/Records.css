@@ -1068,3 +1068,21 @@ body {
 
 
 .admin-app .records-page .table-wrap { display: block; overflow-x: auto; }
+
+.admin-app .records-page .filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.admin-app .records-page .filter-bar label { display: grid; gap: 4px; font-size: 0.85rem; }
+.admin-app .records-page .filter-bar input,
+.admin-app .records-page .filter-bar select {
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid #d5dbe5;
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+}

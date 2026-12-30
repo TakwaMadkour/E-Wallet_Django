@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../../api/client'
 import { useAuth } from '../../context/AuthContext'
-import { formatDate } from '../../utils'
+import { formatDate, errorMessage } from '../../utils'
 
 const SHORTCUTS = [
   ['customers', 'Customers', 'Review and manage customer accounts.', 'Manage Customers'],
@@ -31,7 +31,7 @@ export default function AdminDashboard() {
         setLogs(data.results)
         setError('')
       })
-      .catch((err) => setError(err.status ? err.message : 'Cannot reach the server.'))
+      .catch((err) => setError(errorMessage(err)))
   }, [])
 
   useEffect(load, [load])
@@ -96,7 +96,7 @@ export default function AdminDashboard() {
                 <div className="action-body">
                   <div className="action-title">{log.action.replaceAll('_', ' ')}</div>
                   <div className="action-meta">
-                    {log.entity_type} #{log.entity_id} • {formatDate(log.created_at)}
+                    {log.entity_type.replaceAll('_', ' ')} • {formatDate(log.created_at)}
                   </div>
                 </div>
               </li>

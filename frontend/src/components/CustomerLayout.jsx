@@ -35,7 +35,6 @@ export default function CustomerLayout() {
               <span className="avatar">{initials(user.name)}</span>
               <span className="profile-chip-text">
                 <span className="profile-chip-name">{user.name}</span>
-                <span className="profile-chip-role">Customer</span>
               </span>
             </Link>
             <button type="button" className="btn-outline logout" onClick={logout}>Log out</button>

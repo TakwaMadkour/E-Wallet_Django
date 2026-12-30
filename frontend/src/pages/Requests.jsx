@@ -1,34 +1,23 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import Pagination from '../components/Pagination'
+import { usePaginated } from '../hooks/usePaginated'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import { useAuth } from '../context/AuthContext'
-import { formatDate, formatMoney } from '../utils'
+import { formatDate, formatMoney, errorMessage } from '../utils'
 import './Reports.css'
 
-const messageOf = (err) => {
-  if (err.code === 'VALIDATION_ERROR') return Object.values(err.data).flat().join(' ')
-  return err.status ? err.message : 'Cannot reach the server.'
-}
 const EMPTY = { operation: 'deposit', amount: '', phone: '' }
 
 export default function Requests() {
   const { user } = useAuth()
   const [form, setForm] = useState(EMPTY)
-  const [page, setPage] = useState(1)
-  const [data, setData] = useState(null)
+  const { data, error: loadError, page, setPage, reload } = usePaginated('/intents/mine/')
   const [confirming, setConfirming] = useState(null) // { item, fee }
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [busy, setBusy] = useState(false)
   const attempt = useRef(null)
-
-  const load = useCallback(() => {
-    api(`/intents/mine/?page=${page}`)
-      .then(setData)
-      .catch((err) => setError(messageOf(err)))
-  }, [page])
-
-  useEffect(load, [load])
 
   async function run(action) {
     setBusy(true)
@@ -37,7 +26,7 @@ export default function Requests() {
     try {
       await action()
     } catch (err) {
-      setError(messageOf(err))
+      setError(errorMessage(err))
     } finally {
       setBusy(false)
     }
@@ -71,8 +60,8 @@ export default function Requests() {
       attempt.current = null
       setForm(EMPTY)
       setSuccess('Request saved. No money has moved.')
-      if (page === 1) load()
-      else setPage(1)
+      setPage(1)
+      reload()
     })
   }
 
@@ -95,7 +84,7 @@ export default function Requests() {
       await api(`/intents/${item.id}/${action}/`, { method: 'POST' })
       setConfirming(null)
       setSuccess(message)
-      load()
+      reload()
     })
   }
 
@@ -104,7 +93,7 @@ export default function Requests() {
       <Link to="/dashboard" className="panel-link">← Back to dashboard</Link>
       <h1 className="welcome-title">Transaction requests</h1>
       <p>A request moves no money until you choose <strong>Make Real Transaction</strong>.</p>
-      {error && <p className="report-error" role="alert">{error}</p>}
+      {(error || loadError) && <p className="report-error" role="alert">{error || loadError}</p>}
       {success && <p role="status">{success}</p>}
 
       <form className="panel profile-form request-form" onSubmit={create} noValidate>
@@ -132,7 +121,7 @@ export default function Requests() {
 
       <section className="panel request-list">
         <h2 className="panel-title">My requests</h2>
-        {!data && !error && <p>Loading…</p>}
+        {!data && !loadError && <p>Loading…</p>}
         {data?.results.length === 0 && <p>No requests yet.</p>}
         {data?.results.map((item) => (
           <article key={item.id} className="note">
@@ -142,7 +131,7 @@ export default function Requests() {
                 <span className={`request-status ${item.state}`}>{item.state}</span>
               </div>
               {item.counterparty_name && <p>To {item.counterparty_name}</p>}
-              <small>Request No. {item.id} · Created {formatDate(item.created_at)}</small>
+              <small>Created {formatDate(item.created_at)}</small>
               {confirming?.item.id === item.id && (
                 <p role="alert">
                   This will move real money
@@ -175,13 +164,7 @@ export default function Requests() {
           </article>
         ))}
         {data && (
-          <div className="report-bar">
-            <button type="button" className="btn-outline" disabled={!data.previous}
-              onClick={() => setPage(page - 1)}>Previous</button>
-            <span>Page {page}</span>
-            <button type="button" className="btn-outline" disabled={!data.next}
-              onClick={() => setPage(page + 1)}>Next</button>
-          </div>
+          <Pagination data={data} page={page} onChange={setPage} />
         )}
       </section>
     </main>

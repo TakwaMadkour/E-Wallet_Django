@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import './Login.css'
+import { errorMessage } from '../utils'
 
 export default function Login() {
   const { user, login } = useAuth()
@@ -25,7 +26,7 @@ export default function Login() {
     try {
       await login(identifier.trim(), password, remember)
     } catch (err) {
-      setError(err.status ? err.message : 'Cannot reach the server.')
+      setError(errorMessage(err))
       setSubmitting(false)
     }
   }

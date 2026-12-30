@@ -21,7 +21,7 @@ export default function AdminLayout() {
               <span className="avatar">{initials(user.name)}</span>
               <span className="admin-chip-text">
                 <span className="admin-chip-name">{user.name}</span>
-                <span className="admin-chip-role">Administrator</span>
+                
               </span>
             </div>
             <Link to="/admin/password" className="btn-logout">Change Password</Link>

@@ -1,0 +1,13 @@
+/* Hide scroll bars. Scrolling with the mouse, touch or keyboard still works. */
+* { scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; }
+
+/* Let wide tables wrap so they fit the screen. */
+.admin-app table, .customer-app table { width: 100%; min-width: 0 !important; }
+.admin-app th, .admin-app td,
+.customer-app th, .customer-app td {
+  white-space: normal !important;
+  overflow-wrap: break-word;
+  padding-left: 8px !important;
+  padding-right: 8px !important;
+}

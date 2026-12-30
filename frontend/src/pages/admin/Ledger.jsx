@@ -1,25 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useCustomerNames } from '../../hooks/useCustomerNames'
+import Pagination from '../../components/Pagination'
+import { usePaginated } from '../../hooks/usePaginated'
 import { Link } from 'react-router-dom'
-import { api } from '../../api/client'
-import { formatDate, formatMoney } from '../../utils'
+import { formatDate, formatMoney, describe } from '../../utils'
 import './Records.css'
 
 export default function Ledger() {
-  const [page, setPage] = useState(1)
-  const [data, setData] = useState(null)
-  const [error, setError] = useState('')
-
-  useEffect(() => {
-    let cancelled = false
-    api(`/ledger-entries/?page=${page}`)
-      .then((result) => {
-        if (cancelled) return
-        setData(result)
-        setError('')
-      })
-      .catch((err) => !cancelled && setError(err.status ? err.message : 'Cannot reach the server.'))
-    return () => { cancelled = true }
-  }, [page])
+  const names = useCustomerNames().byWallet
+  const { data, error, page, setPage } = usePaginated('/ledger-entries/')
 
   return (
     <div className="records-page">
@@ -43,9 +31,7 @@ export default function Ledger() {
               <table>
                 <thead>
                   <tr>
-                    <th>Entry ID</th>
-                    <th>Wallet ID</th>
-                    <th>Transaction ID</th>
+                    <th>Wallet owner</th>
                     <th>Type</th>
                     <th>Description</th>
                     <th className="align-right">Signed amount</th>
@@ -55,11 +41,9 @@ export default function Ledger() {
                 <tbody>
                   {data.results.map((entry) => (
                     <tr key={entry.id}>
-                      <td>{entry.id}</td>
-                      <td>{entry.wallet_id}</td>
-                      <td>{entry.transaction_id}</td>
+                      <td>{names[entry.wallet_id] ?? '—'}</td>
                       <td><span className={`type-pill ${entry.transaction_type}`}>{entry.transaction_type}</span></td>
-                      <td>{entry.description || '—'}</td>
+                      <td>{describe(entry, names)}</td>
                       <td className="align-right"
                         style={{ color: entry.amount_minor > 0 ? '#12805c' : '#c62828' }}>
                         {entry.amount_minor > 0 ? '+' : ''}{formatMoney(entry.amount)} EGP
@@ -72,17 +56,7 @@ export default function Ledger() {
             </div>
           )}
 
-          {data && (
-            <div className="pagination">
-              <div className="pagination-info">Page {page} • {data.count} total</div>
-              <div className="pagination-buttons">
-                <button type="button" className="btn-page" disabled={!data.previous}
-                  onClick={() => setPage(page - 1)}>Previous Page</button>
-                <button type="button" className="btn-page" disabled={!data.next}
-                  onClick={() => setPage(page + 1)}>Next Page</button>
-              </div>
-            </div>
-          )}
+          {data && <Pagination admin data={data} page={page} onChange={setPage} />}
         </section>
       </main>
     </div>

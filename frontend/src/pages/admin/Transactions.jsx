@@ -1,11 +1,32 @@
+import { downloadFile } from '../../api/download'
+import Pagination from '../../components/Pagination'
+import { useCustomerNames } from '../../hooks/useCustomerNames'
+import { fetchAll } from '../../api/fetchAll'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../../api/client'
-import { formatDate, formatMoney } from '../../utils'
+import { formatDate, formatMoney, errorMessage, cleanText } from '../../utils'
 import './Records.css'
 import './Customers.css' // for the confirmation window
 
-const messageOf = (err) => (err.status ? err.message : 'Cannot reach the server.')
+const PAGE_SIZE = 20
+const EMPTY = { search: '', type: '', start: '', end: '', min: '', max: '' }
+const cairoDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' })
+
+function matches(t, filters, names) {
+  const text = [cleanText(t.description, names), names[t.from_wallet_id], names[t.to_wallet_id]]
+    .join(' ').toLowerCase()
+  const day = cairoDay.format(new Date(t.created_at))
+  const amount = Number(t.amount)
+  return (
+    text.includes(filters.search.trim().toLowerCase()) &&
+    (!filters.type || t.transaction_type === filters.type) &&
+    (!filters.start || day >= filters.start) &&
+    (!filters.end || day <= filters.end) &&
+    (!filters.min || amount >= Number(filters.min)) &&
+    (!filters.max || amount <= Number(filters.max))
+  )
+}
 
 function ReverseModal({ transaction, onClose, onDone }) {
   const [reason, setReason] = useState('')
@@ -28,9 +49,9 @@ function ReverseModal({ transaction, onClose, onDone }) {
         headers: { 'Idempotency-Key': attempt.current.key },
         body: { reason: text },
       })
-      onDone(`Transaction ${transaction.id} was reversed.`)
+      onDone('The transaction was reversed.')
     } catch (err) {
-      setError(messageOf(err))
+      setError(errorMessage(err))
       setBusy(false)
     }
   }
@@ -50,8 +71,8 @@ function ReverseModal({ transaction, onClose, onDone }) {
           </div>
           <div className="modal-body">
             <div className="target-summary">
-              <strong>Transaction {transaction.id}</strong>{' '}
-              <span>{transaction.transaction_type} • {formatMoney(transaction.amount)} EGP</span>
+              <strong>{transaction.transaction_type}</strong>{' '}
+              <span>{formatMoney(transaction.amount)} EGP • {formatDate(transaction.created_at)}</span>
             </div>
             <div className={`modal-field ${error ? 'has-error' : ''}`}>
               <label htmlFor="reason">
@@ -78,41 +99,59 @@ function ReverseModal({ transaction, onClose, onDone }) {
 }
 
 export default function Transactions() {
-  const [query, setQuery] = useState({ page: 1 })
-  const [data, setData] = useState(null)
-  const [error, setError] = useState('')
+  const names = useCustomerNames().byWallet
+  const [all, setAll] = useState(null) // every transaction
+  const [version, setVersion] = useState(0)
+  const [filters, setFilters] = useState(EMPTY)
+  const [page, setPage] = useState(1)
+  const [loadError, setLoadError] = useState('')
+
+  useEffect(() => {
+    fetchAll('/transactions/')
+      .then((list) => {
+        setAll(list)
+        setLoadError('')
+      })
+      .catch((err) => setLoadError(errorMessage(err)))
+  }, [version])
+
+  // Filtering happens in the browser.
+  const found = (all ?? []).filter((t) => matches(t, filters, names))
+  const data = all && {
+    count: found.length,
+    results: found.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    previous: page > 1,
+    next: page * PAGE_SIZE < found.length,
+  }
+
+  const change = (e) => {
+    setFilters({ ...filters, [e.target.name]: e.target.value })
+    setPage(1)
+  }
+  const input = (name, label, props) => (
+    <label>
+      {label}
+      <input name={name} value={filters[name]} onChange={change} {...props} />
+    </label>
+  )
+  const [downloadError, setError] = useState('')
+  const error = loadError || downloadError
   const [success, setSuccess] = useState('')
   const [selected, setSelected] = useState(null)
 
-  useEffect(() => {
-    let cancelled = false
-    api(`/transactions/?page=${query.page}`)
-      .then((result) => {
-        if (cancelled) return
-        setData(result)
-        setError('')
-      })
-      .catch((err) => !cancelled && setError(messageOf(err)))
-    return () => { cancelled = true }
-  }, [query])
-
   async function exportCsv() {
     try {
-      const blob = await api('/transactions/export/', { file: true })
-      const link = document.createElement('a')
-      link.href = URL.createObjectURL(blob)
-      link.download = 'transactions_report.csv'
-      link.click()
-      URL.revokeObjectURL(link.href)
+      await downloadFile('/transactions/export/', 'transactions_report.csv')
     } catch (err) {
-      setError(messageOf(err))
+      setError(errorMessage(err))
     }
   }
 
   function done(message) {
     setSelected(null)
     setSuccess(message)
-    setQuery({ page: 1 }) // the reversal is the newest transaction
+    setPage(1) // the reversal is the newest transaction
+    setVersion(version + 1)
   }
 
   return (
@@ -127,27 +166,45 @@ export default function Transactions() {
         {error && <p role="alert" style={{ color: '#c62828' }}>{error}</p>}
         {success && <p role="status">{success}</p>}
 
+        <form className="filter-bar" onSubmit={(e) => e.preventDefault()}>
+          {input('search', 'Search', { placeholder: 'Name or description' })}
+          <label>
+            Type
+            <select name="type" value={filters.type} onChange={change}>
+              <option value="">All</option>
+              <option value="deposit">Deposit</option>
+              <option value="withdrawal">Withdrawal</option>
+              <option value="transfer">Transfer</option>
+              <option value="reversal">Reversal</option>
+            </select>
+          </label>
+          {input('start', 'From date', { type: 'date' })}
+          {input('end', 'To date', { type: 'date' })}
+          {input('min', 'Min amount', { type: 'number', min: 0, step: '0.01' })}
+          {input('max', 'Max amount', { type: 'number', min: 0, step: '0.01' })}
+          <button type="button" className="action-btn"
+            onClick={() => { setFilters(EMPTY); setPage(1) }}>Clear</button>
+        </form>
+
         <section className="panel">
           <div className="panel-head">
             <h2 className="panel-title">Platform transactions</h2>
           </div>
           {!data && !error && <p style={{ padding: 16 }}>Loading…</p>}
-          {data?.results.length === 0 && <p style={{ padding: 16 }}>No transactions yet.</p>}
+          {data?.results.length === 0 && <p style={{ padding: 16 }}>No matching transactions.</p>}
 
           {data?.results.length > 0 && (
             <div className="table-wrap">
               <table>
                 <thead>
                   <tr>
-                    <th>ID</th>
                     <th>Type</th>
-                    <th>From wallet</th>
-                    <th>To wallet</th>
+                    <th>From</th>
+                    <th>To</th>
                     <th className="align-right">Amount</th>
                     <th>Status</th>
                     <th>Workflow state</th>
                     <th>Description</th>
-                    <th>Reversal of</th>
                     <th>Created (Cairo)</th>
                     <th className="align-right">Action</th>
                   </tr>
@@ -155,15 +212,13 @@ export default function Transactions() {
                 <tbody>
                   {data.results.map((t) => (
                     <tr key={t.id}>
-                      <td>{t.id}</td>
                       <td><span className={`type-pill ${t.transaction_type}`}>{t.transaction_type}</span></td>
-                      <td>{t.from_wallet_id ?? '—'}</td>
-                      <td>{t.to_wallet_id ?? '—'}</td>
+                      <td>{names[t.from_wallet_id] ?? '—'}</td>
+                      <td>{names[t.to_wallet_id] ?? '—'}</td>
                       <td className="align-right">{formatMoney(t.amount)} EGP</td>
                       <td>{t.status}</td>
                       <td>{t.workflow_state ?? '—'}</td>
-                      <td>{t.description || '—'}</td>
-                      <td>{t.reversal_of_id ?? '—'}</td>
+                      <td>{cleanText(t.description, names) || '—'}</td>
                       <td>{formatDate(t.created_at)}</td>
                       <td className="align-right">
                         {t.transaction_type !== 'reversal' && t.workflow_state !== 'reversed' && (
@@ -180,17 +235,7 @@ export default function Transactions() {
             </div>
           )}
 
-          {data && (
-            <div className="pagination">
-              <div className="pagination-info">Page {query.page} • {data.count} total</div>
-              <div className="pagination-buttons">
-                <button type="button" className="btn-page" disabled={!data.previous}
-                  onClick={() => setQuery({ page: query.page - 1 })}>Previous Page</button>
-                <button type="button" className="btn-page" disabled={!data.next}
-                  onClick={() => setQuery({ page: query.page + 1 })}>Next Page</button>
-              </div>
-            </div>
-          )}
+          {data && <Pagination admin data={data} page={page} onChange={setPage} />}
         </section>
       </main>
 

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import PasswordInput from '../components/PasswordInput'
 import { useAuth } from '../context/AuthContext'
-import { initials } from '../utils'
+import { initials, errorMessage } from '../utils'
 import './Profile.css'
 
 const capitalize = (word) => word[0].toUpperCase() + word.slice(1)
@@ -60,7 +60,7 @@ function EditForm({ onClose, onSaved }) {
     } catch (err) {
       if (err.code === 'INVALID_CREDENTIALS') setErrors({ current_password: err.message })
       else if (err.code === 'VALIDATION_ERROR') setAlert(Object.values(err.data).flat().join(' '))
-      else setAlert(err.status ? err.message : 'Cannot reach the server.')
+      else setAlert(errorMessage(err))
       setBusy(false)
     }
   }
@@ -99,7 +99,7 @@ function EditForm({ onClose, onSaved }) {
         </div>
 
         <div className="password-confirm-box">
-          <p className="password-confirm-title"> Confirm with your current password</p>
+          <p className="password-confirm-title">🔒 Confirm with your current password</p>
           <p className="password-confirm-desc">Required before saving any profile changes.</p>
           <Field label="Current password" name="current_password" error={errors.current_password}>
             <PasswordInput id="current_password" name="current_password"
@@ -131,7 +131,7 @@ export default function Profile() {
 
         <section className="page-header">
           <div>
-            <h1 className="page-title">Customer profile</h1>
+            <h1 className="page-title">My profile</h1>
             <p className="page-subtitle">Review and update your personal account information.</p>
           </div>
         </section>
@@ -169,18 +169,12 @@ export default function Profile() {
 
           <div className="section-divider">Account information</div>
           <div className="info-grid">
-            <InfoItem label="User ID" value={user.id} mono />
-            <InfoItem label="Role" value={capitalize(user.role)} />
             <InfoItem label="Full name" value={user.name} />
             <InfoItem label="Account status" value={capitalize(user.status)} />
             <InfoItem label="Email address" value={user.email} />
             <InfoItem label="Phone number" value={user.phone} />
           </div>
 
-          <div className="section-divider">Wallet information</div>
-          <div className="info-grid">
-            <InfoItem label="Wallet ID" value={user.wallet_id} wide mono />
-          </div>
         </section>
 
         {editing && (

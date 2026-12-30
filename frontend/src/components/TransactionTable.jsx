@@ -1,4 +1,4 @@
-import { formatDate, formatMoney } from '../utils'
+import { formatDate, formatMoney, describe } from '../utils'
 
 const PILL = { deposit: 'deposit', withdrawal: 'withdraw' }
 
@@ -12,7 +12,7 @@ function TransactionRow({ entry }) {
         <div className="tx-desc">
           <span className={`tx-icon ${direction}`}>{incoming ? '↓' : '↑'}</span>
           <div>
-            <div className="tx-title">{entry.description || entry.transaction_type}</div>
+            <div className="tx-title">{describe(entry)}</div>
             <div className="tx-sub">{incoming ? 'Money received' : 'Money sent'}</div>
           </div>
         </div>

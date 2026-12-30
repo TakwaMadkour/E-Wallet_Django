@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../../api/client'
-import { formatDate, formatMoney } from '../../utils'
+import { formatDate, formatMoney, errorMessage } from '../../utils'
 import './Records.css'
-
-const messageOf = (err) => (err.status ? err.message : 'Cannot reach the server.')
 const egp = (minor) => `${formatMoney(minor / 100)} EGP`
 
 export default function Accounting() {
@@ -20,7 +18,7 @@ export default function Accounting() {
         setRuns(history.results)
         setError('')
       })
-      .catch((err) => setError(messageOf(err)))
+      .catch((err) => setError(errorMessage(err)))
   }, [])
 
   useEffect(load, [load])
@@ -31,7 +29,7 @@ export default function Accounting() {
       await api('/accounting/reconciliations/', { method: 'POST' })
       load()
     } catch (err) {
-      setError(messageOf(err))
+      setError(errorMessage(err))
     } finally {
       setBusy(false)
     }
@@ -92,17 +90,17 @@ export default function Accounting() {
             {runs.length === 0 ? <p style={{ padding: 16 }}>No runs yet.</p> : (
               <div className="table-wrap">
                 <table>
-                  <thead><tr><th>ID</th><th>Status</th><th>Discrepancies</th><th>Run at</th></tr></thead>
+                  <thead><tr><th>Status</th><th>Discrepancies</th><th>Run at</th></tr></thead>
                   <tbody>
                     {runs.map((run) => (
                       <tr key={run.id}>
-                        <td>{run.id}</td>
                         <td>{run.status}</td>
                         <td>
                           {run.discrepancies?.length ? (
                             <details>
                               <summary>{run.discrepancies.length} found</summary>
-                              <pre>{JSON.stringify(run.discrepancies, null, 2)}</pre>
+                              <pre>{JSON.stringify(run.discrepancies,
+                                (key, value) => (/(^id|_id)$/.test(key) ? undefined : value), 2)}</pre>
                             </details>
                           ) : 'None'}
                         </td>

@@ -118,11 +118,7 @@ export default function MoneyPage({ type }) {
             <dl className="confirm-summary">
               <div className="confirm-row">
                 <dt>Amount</dt>
-                <dd>{formatMoney(attempt.current.amount)} EGP</dd>
-              </div>
-              <div className="confirm-row">
-                <dt>Wallet ID</dt>
-                <dd>{user.wallet_id}</dd>
+                <dd>{formatMoney(amount.trim())} EGP</dd>
               </div>
             </dl>
             {error && <p role="alert" style={{ color: '#c62828' }}>{error}</p>}
@@ -146,10 +142,6 @@ export default function MoneyPage({ type }) {
               <div className="receipt-row">
                 <dt>Amount</dt>
                 <dd>{formatMoney(result.transaction.amount)} EGP</dd>
-              </div>
-              <div className="receipt-row">
-                <dt>Transaction ID</dt>
-                <dd>{result.transaction.id}</dd>
               </div>
               <div className="receipt-row">
                 <dt>Date</dt>
